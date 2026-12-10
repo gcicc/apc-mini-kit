@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hillside Roller - APC mini games</title>
+<style>
+canvas{width:100%;max-width:560px;height:auto;aspect-ratio:560/230;border:1px solid var(--line);border-radius:8px;background:var(--bg);display:block;margin-top:10px}
+#msg{min-height:24px;font-weight:600;margin-top:6px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.lives{font-size:20px;letter-spacing:4px;color:#ff3b30}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <h1>Hillside Roller</h1>
+  <div class="cols">
+    <div id="mount"></div>
+    <div class="card">
+      <div class="stats"><div>Score<b id="score">0</b></div><div>Lives<b class="lives" id="lives">...</b></div><div>Laps<b id="laps">0</b></div><div>Best<b id="best">0</b></div></div>
+      <canvas id="cv" width="560" height="230"></canvas>
+      <div id="msg">Shape the ground, then press Start.</div>
+      <div class="row"><button class="primary" id="start">Start</button><span class="status" id="speed"></span></div>
+      <p class="note">Faders 1-8 set the height of the eight ground columns (the pad grid is a bar chart of them). A ball sweeps left to right across the columns, over and over. When it arrives at a column it lands on that column's current height: land exactly on a yellow coin to score, never on a red spike. Coins and spikes are reshuffled after each pass, so you re-shape the ground behind the ball while it runs. The master fader (9) sets the pace: faster is worth more per coin.</p>
+      <p class="note mono">Keys: 1-9 pick a fader, Up/Down move it. Scene 1 = Start.</p>
+    </div>
+  </div>
+</div>
+<script src="apc.js"></script>
+<script>
+(function () {
+  const A = APC, C = A.COLOR, $ = id => document.getElementById(id);
+  A.mountBar($('wrap'));
+  A.mountGrid($('mount'), { sceneLabels: ['Start'], faderLabels: ['col 1', 'col 2', 'col 3', 'col 4', 'col 5', 'col 6', 'col 7', 'col 8', 'pace'] });
+
+  const cv = $('cv'), g = cv.getContext('2d');
+  const height = x => Math.round(A.faders[x] * 7);
+  let items = [], bx = -1, running = false, lives = 3, score = 0, laps = 0, flash = {}, timer = null;
+  let best = +(localStorage.getItem('apc.terrain.best') || 0); $('best').textContent = best;
+
+  function newItem(x) {
+    const spikeP = Math.min(0.6, 0.25 + laps * 0.04);
+    items[x] = { type: Math.random() < spikeP ? 'spike' : 'coin', row: A.rand(8) };
+  }
+  for (let x = 0; x < 8; x++) newItem(x);
+  const stepMs = () => Math.max(220, (900 - A.faders[8] * 600) * Math.pow(0.97, laps));
+  const points = () => 10 + Math.round(A.faders[8] * 40);
+
+  function drawPads() {
+    for (let x = 0; x < 8; x++) {
+      const h = height(x);
+      for (let y = 0; y < 8; y++) {
+        let c = y < h ? C.blue : y === h ? C.cyan : C.off;
+        const it = items[x];
+        if (it.row === y) c = it.type === 'coin' ? C.yellow : C.red;
+        if (x === bx && y === h) c = (it.row === h && it.type === 'coin') ? C.green : C.white;
+        if (flash[x] && flash[x].row === y) c = flash[x].c;
+        A.setPadXY(x, y, c);
+      }
+    }
+    A.setButton('scene', 0, running ? 0 : 2);
+  }
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function drawCanvas() {
+    const W = cv.width, H = cv.height, cw = W / 8, rh = (H - 20) / 8;
+    g.clearRect(0, 0, W, H);
+    const ground = css('--accent'), ink = css('--ink');
+    g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x < 8; x++) { const y = H - 10 - height(x) * rh; g.lineTo(x * cw, y); g.lineTo((x + 1) * cw, y); }
+    g.lineTo(W, H); g.closePath(); g.globalAlpha = 0.28; g.fillStyle = ground; g.fill(); g.globalAlpha = 1;
+    g.lineWidth = 3; g.strokeStyle = ground; g.beginPath();
+    for (let x = 0; x < 8; x++) { const y = H - 10 - height(x) * rh; g.lineTo(x * cw, y); g.lineTo((x + 1) * cw, y); }
+    g.stroke();
+    items.forEach((it, x) => {
+      const cx = x * cw + cw / 2, cy = H - 10 - it.row * rh;
+      g.fillStyle = it.type === 'coin' ? '#ffd60a' : '#ff3b30'; g.beginPath();
+      if (it.type === 'coin') g.arc(cx, cy, 9, 0, 7); else { g.moveTo(cx - 10, cy + 9); g.lineTo(cx + 10, cy + 9); g.lineTo(cx, cy - 11); g.closePath(); }
+      g.fill();
+    });
+    if (bx >= 0) { g.fillStyle = ink; g.beginPath(); g.arc(bx * cw + cw / 2, H - 10 - height(bx) * rh - 14, 11, 0, 7); g.fill(); }
+  }
+  function render() {
+    drawPads(); drawCanvas();
+    $('lives').textContent = '♥'.repeat(Math.max(0, lives)) || '-';
+    $('score').textContent = score; $('laps').textContent = laps;
+    $('speed').textContent = 'pace ' + Math.round(stepMs()) + ' ms/column, ' + points() + ' per coin';
+  }
+  function msg(t) { $('msg').textContent = t; }
+
+  function tick() {
+    if (!running) return;
+    const was = bx; bx = (bx + 1) % 8; if (was === 7) laps++;
+    const h = height(bx), it = items[bx];
+    if (it.row === h) {
+      if (it.type === 'coin') { score += points(); A.tone(72 + bx, { dur: 0.25, type: 'square', gain: 0.1 }); flash[bx] = { row: h, c: C.green }; msg('Coin! +' + points()); }
+      else { lives--; A.tone(40, { dur: 0.4, type: 'sawtooth', gain: 0.15 }); flash[bx] = { row: h, c: C.orange }; msg('Spike. Lives left: ' + lives); }
+    } else A.tone(48 + h, { dur: 0.08, type: 'sine', gain: 0.05 });
+    const left = bx;
+    setTimeout(() => { delete flash[left]; render(); }, 220);
+    // reshuffle the column behind the ball (the one it just left)
+    const prev = (bx + 7) % 8; if (prev !== bx) newItem(prev);
+    render();
+    if (lives <= 0) { gameOver(); return; }
+    timer = setTimeout(tick, stepMs());
+  }
+  function gameOver() {
+    running = false; bx = -1;
+    if (score > best) { best = score; localStorage.setItem('apc.terrain.best', best); $('best').textContent = best; }
+    msg('Out of lives. Score ' + score + '. Press Start to go again.'); $('start').textContent = 'Play again'; render();
+  }
+  function start() {
+    A.audio(); clearTimeout(timer);
+    lives = 3; score = 0; laps = 0; bx = -1; flash = {}; running = true;
+    for (let x = 0; x < 8; x++) newItem(x);
+    $('start').textContent = 'Restart'; msg('Rolling...'); render(); timer = setTimeout(tick, 600);
+  }
+  A.onFader = () => render();
+  A.onButton = (k, i, d) => { if (d && k === 'scene' && i === 0) start(); };
+  $('start').addEventListener('click', start);
+  // Redraw when the colour scheme changes
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo Garden - APC mini games</title>
+<style>
+.dots{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;min-height:22px}
+.dot2{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);background:var(--bg)}
+.dot2.done{border-color:transparent}
+.dot2.now{outline:3px solid var(--hit)}
+#phase{font:700 28px/1.2 var(--body);margin:4px 0}
+#msg{min-height:24px;font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <h1>Echo Garden</h1>
+  <div class="cols">
+    <div id="mount"></div>
+    <div class="card">
+      <div class="stats"><div>Length<b id="len">0</b></div><div>Best<b id="best">0</b></div><div>Field<b id="field">3x3</b></div></div>
+      <div id="phase">Press Start</div>
+      <div class="dots" id="dots"></div>
+      <div id="msg"></div>
+      <div class="row"><button class="primary" id="start">Start</button><label>Speed <select id="speed"><option value="1.3">Gentle</option><option value="1" selected>Normal</option><option value="0.7">Quick</option></select></label></div>
+      <p class="note">Watch the pads flash white, each with its own note, then play the same pads back in the same order. Each success adds one more step. The lit field starts as a 3x3 patch and widens as you go, so there are more places for the sequence to hide. Colour tells you the scale degree (a pentatonic scale, so any run of notes sounds friendly); the position tells you the octave. One mistake ends the run.</p>
+      <p class="note mono">Scene 1 = Start.</p>
+    </div>
+  </div>
+</div>
+<script src="apc.js"></script>
+<script>
+(function () {
+  const A = APC, C = A.COLOR, $ = id => document.getElementById(id);
+  A.mountBar($('wrap'));
+  A.mountGrid($('mount'), { sceneLabels: ['Start'] });
+
+  const PENT = [0, 2, 4, 7, 9], DEG_COL = [C.red, C.orange, C.yellow, C.green, C.blue];
+  const nIdx = (x, y) => (x + 2 * y) % 10;
+  const midi = (x, y) => { const n = nIdx(x, y); return 60 + PENT[n % 5] + 12 * Math.floor(n / 5); };
+  const colour = (x, y) => DEG_COL[nIdx(x, y) % 5];
+  const region = len => len <= 4 ? [2, 4] : len <= 8 ? [2, 5] : len <= 13 ? [1, 6] : [0, 7];
+  let gen = 0, seq = [], phase = 'idle', idx = 0, best = +(localStorage.getItem('apc.echo.best') || 0), run = 0;
+  $('best').textContent = best;
+
+  const inRegion = (x, y) => { const [a, b] = region(Math.max(1, seq.length)); return x >= a && x <= b && y >= a && y <= b; };
+  function paintField(extra) {
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      let c = (phase === 'idle' && !seq.length) ? C.off : inRegion(x, y) ? colour(x, y) : C.off;
+      if (extra && extra[y * 8 + x] != null) c = extra[y * 8 + x];
+      A.setPadXY(x, y, c);
+    }
+    A.setButton('scene', 0, phase === 'idle' ? 2 : 0);
+    const [a, b] = region(Math.max(1, seq.length)); $('field').textContent = (b - a + 1) + 'x' + (b - a + 1);
+  }
+  function dots(done, now) {
+    const d = $('dots'); d.innerHTML = '';
+    seq.forEach((p, k) => {
+      const e = document.createElement('div'); e.className = 'dot2' + (k < done ? ' done' : '') + (k === now ? ' now' : '');
+      if (k < done) e.style.background = '#30d158';
+      d.appendChild(e);
+    });
+  }
+  function setPhase(t, m) { $('phase').textContent = t; $('msg').textContent = m || ''; }
+
+  async function show() {
+    const my = ++gen; phase = 'show'; idx = 0; setPhase('Watch', ''); paintField(); dots(0, -1);
+    const sp = +$('speed').value, on = Math.max(220, (520 - seq.length * 14)) * sp, gap = 140 * sp;
+    await A.sleep(500);
+    for (let k = 0; k < seq.length; k++) {
+      if (phase !== 'show' || gen !== my) return;
+      const [x, y] = seq[k]; dots(0, k);
+      A.setPadXY(x, y, C.white); A.tone(midi(x, y), { dur: on / 1000 * 1.1, type: 'triangle' });
+      await A.sleep(on); A.setPadXY(x, y, colour(x, y)); await A.sleep(gap);
+    }
+    if (phase !== 'show' || gen !== my) return;
+    phase = 'input'; idx = 0; setPhase('Your turn', 'Repeat all ' + seq.length + '.'); dots(0, 0);
+  }
+  function addStep() {
+    const [a, b] = region(seq.length + 1);
+    seq.push([a + A.rand(b - a + 1), a + A.rand(b - a + 1)]);
+    $('len').textContent = seq.length;
+  }
+  function start() { A.audio(); seq = []; run = 0; $('len').textContent = 0; $('start').textContent = 'Restart'; addStep(); show(); }
+  function lose(x, y) {
+    phase = 'over'; const [cx, cy] = seq[idx];
+    A.tone(40, { dur: 0.5, type: 'sawtooth', gain: 0.15 });
+    const ex = {}; for (let k = 0; k < 64; k++) ex[k] = C.off;   // blank the field so only the two pads show
+    ex[y * 8 + x] = C.red; ex[cy * 8 + cx] = C.green; paintField(ex);
+    run = seq.length - 1;
+    if (run > best) { best = run; localStorage.setItem('apc.echo.best', best); $('best').textContent = best; }
+    setPhase('Missed', 'You held ' + run + ' step' + (run === 1 ? '' : 's') + '. Green was the pad you needed. Press Start to try again.');
+    $('start').textContent = 'Play again';
+    phase = 'idle-over'; A.setButton('scene', 0, 2);
+  }
+  A.onPad = (i, x, y, down) => {
+    if (!down || phase !== 'input' || !inRegion(x, y)) return;
+    const [tx, ty] = seq[idx];
+    if (x !== tx || y !== ty) { lose(x, y); return; }
+    A.tone(midi(x, y), { dur: 0.4 }); A.setPadXY(x, y, C.white); setTimeout(() => { if (phase === 'input' || phase === 'show') A.setPadXY(x, y, colour(x, y)); }, 120);
+    idx++; dots(idx, idx);
+    if (idx >= seq.length) {
+      phase = 'between'; setPhase('Yes', 'Length ' + seq.length + ' held.');
+      [0, 2, 4].forEach((k, j) => A.tone(72 + k, { dur: 0.3, delay: j * 0.09, gain: 0.12 }));
+      setTimeout(() => { if (phase === 'between') { addStep(); show(); } }, 900);
+    }
+  };
+  A.onButton = (k, i, d) => { if (d && k === 'scene' && i === 0) start(); };
+  $('start').addEventListener('click', start);
+  paintField(); setPhase('Press Start', '');
+})();
+</script>
+</body>
+</html>

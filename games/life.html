@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colour Garden - APC mini games</title>
+<style>
+canvas{width:100%;max-width:520px;height:auto;aspect-ratio:520/110;border:1px solid var(--line);border-radius:8px;background:var(--bg);display:block;margin-top:10px}
+.swatch{display:inline-block;width:22px;height:22px;border-radius:5px;vertical-align:middle;border:1px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+table.k{border-collapse:collapse;font:12px var(--mono);margin-top:8px} table.k td{padding:2px 12px 2px 0;color:var(--muted)} table.k td:first-child{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <h1>Colour Garden</h1>
+  <div class="cols">
+    <div id="mount"></div>
+    <div class="card">
+      <div class="stats"><div>Generation<b id="gen">0</b></div><div>Alive<b id="pop">0</b></div><div>Rule<b id="rule">Life</b></div><div>Brush<b><span class="swatch" id="sw"></span></b></div></div>
+      <canvas id="cv" width="520" height="110"></canvas>
+      <div class="row">
+        <button class="primary" id="run">Run</button><button id="step">Step</button><button id="rand">Scatter</button><button id="clr">Clear</button>
+        <label><input type="checkbox" id="wrap2" checked> Wrap edges</label>
+        <label>Rule <select id="rulesel"></select></label>
+      </div>
+      <p class="note" id="ruleNow"></p>
+      <h2 style="font-size:15px;margin:14px 0 4px">How to play</h2>
+      <p class="note">A sandbox, not a contest: there is no score and no way to lose. You plant a pattern, press Run, and watch it grow, settle, or die out.</p>
+      <ol class="note" style="padding-left:18px;margin:4px 0">
+        <li><b>Plant.</b> Press a pad to plant a cell in the brush colour; press a lit pad to pull it up. Fader 2 picks the brush colour.</li>
+        <li><b>Run.</b> Track 1 (or the Run button) starts the garden; Track 2 moves one generation at a time so you can watch closely.</li>
+        <li><b>Watch.</b> Each generation, every pad looks at its 8 neighbours (the pads touching it, diagonals included) and the rule decides what happens next.</li>
+      </ol>
+      <p class="note"><b>The rules.</b> An empty pad with the right number of neighbours is <i>born</i>; a lit pad with the right number <i>survives</i>; any other lit pad dies.</p>
+      <table class="k">
+        <tr><td>Life (Scene 1)</td><td>born with 3 &middot; survives with 2 or 3. The classic: patterns settle, blink, or crawl.</td></tr>
+        <tr><td>HighLife (Scene 2)</td><td>born with 3 or 6 &middot; survives with 2 or 3. Like Life, but some patterns copy themselves.</td></tr>
+        <tr><td>Seeds (Scene 3)</td><td>born with exactly 2 &middot; nothing survives. Every cell lives one generation; it explodes fast.</td></tr>
+        <tr><td>Day and Night (Scene 4)</td><td>born with 3, 6, 7 or 8 &middot; survives with 3, 4, 6, 7 or 8. Light and dark behave the same way, so blobs of both hold their shape.</td></tr>
+      </table>
+      <p class="note"><b>Colour.</b> A newborn takes the most common colour among the neighbours that gave it birth (a tie is broken at random), so colours spread and compete. <b>Spark</b> (Fader 3) drops stray seeds in the brush colour now and then, so a garden that dies out can restart. <b>Wrap edges</b> (Track 5) joins the left edge to the right and the top to the bottom, so a pattern that walks off one side comes back on the other.</p>
+      <p class="note"><b>Try this.</b> Clear, choose Life, plant three pads in a row and press Step: it flips between a row and a column for ever. The garden opens with a <i>glider</i>, five red cells that walk diagonally across the grid. Scatter (Track 3) fills about a third of the pads at random.</p>
+      <p class="note">The graph shows how many pads are lit, generation by generation.</p>
+      <table class="k">
+        <tr><td>Fader 1</td><td>speed (slow to fast)</td></tr>
+        <tr><td>Fader 2</td><td>brush colour</td></tr>
+        <tr><td>Fader 3</td><td>spark: chance of a stray seed each generation</td></tr>
+        <tr><td>Track 1-5</td><td>run / step / scatter / clear / wrap edges</td></tr>
+        <tr><td>Scene 1-4</td><td>rule: Life, HighLife, Seeds, Day and Night</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="apc.js"></script>
+<script>
+(function () {
+  const A = APC, $ = id => document.getElementById(id);
+  A.mountBar($('wrap'));
+  A.mountGrid($('mount'), { trackLabels: ['Run', 'Step', 'Scatter', 'Clear', 'Wrap'], sceneLabels: ['Life', 'HighLife', 'Seeds', 'Day and Night'], faderLabels: ['speed', 'colour', 'spark'] });
+
+  const BRUSH = [5, 9, 13, 21, 37, 45, 53, 3];
+  const RULES = [
+    { name: 'Life', b: [3], s: [2, 3] }, { name: 'HighLife', b: [3, 6], s: [2, 3] },
+    { name: 'Seeds', b: [2], s: [] }, { name: 'Day and Night', b: [3, 6, 7, 8], s: [3, 4, 6, 7, 8] }
+  ];
+  const list = a => a.join(', ').replace(/, (\d+)$/, ' or $1');
+  const ruleText = R => 'Now playing ' + R.name + ': an empty pad is born with ' + list(R.b) +
+    ' lit neighbours; ' + (R.s.length ? 'a lit pad survives with ' + list(R.s) + '.' : 'nothing survives, so every cell lives one generation.');
+  let cells = new Array(64).fill(0), running = false, gen = 0, rule = 0, wrap = true, timer = null, hist = [0];
+  $('rulesel').innerHTML = RULES.map((r, i) => '<option value="' + i + '">' + r.name + '</option>').join('');
+
+  const brush = () => BRUSH[Math.round(A.faders[1] * 7)];
+  const interval = () => Math.round(1500 * Math.pow(80 / 1500, A.faders[0]));
+  const spark = () => A.faders[2] * 0.06;
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+  function step() {
+    const R = RULES[rule], nx = new Array(64).fill(0);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      let n = 0; const cnt = {};
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        let X = x + dx, Y = y + dy;
+        if (wrap) { X = (X + 8) % 8; Y = (Y + 8) % 8; } else if (X < 0 || X > 7 || Y < 0 || Y > 7) continue;
+        const c = cells[Y * 8 + X]; if (c) { n++; cnt[c] = (cnt[c] || 0) + 1; }
+      }
+      const cur = cells[y * 8 + x];
+      if (cur) { if (R.s.includes(n)) nx[y * 8 + x] = cur; }
+      else if (R.b.includes(n)) {
+        let top = 0, pick = [];
+        for (const c in cnt) { if (cnt[c] > top) { top = cnt[c]; pick = [+c]; } else if (cnt[c] === top) pick.push(+c); }
+        nx[y * 8 + x] = pick[A.rand(pick.length)];
+      }
+    }
+    if (spark() > 0) for (let i = 0; i < 64; i++) if (!nx[i] && Math.random() < spark() / 8) nx[i] = brush();
+    cells = nx; gen++; hist.push(cells.filter(Boolean).length); if (hist.length > 80) hist.shift();
+    render();
+  }
+  function loop() { clearTimeout(timer); if (!running) return; timer = setTimeout(() => { step(); loop(); }, interval()); }
+  function setRun(r) { running = r; $('run').textContent = r ? 'Pause' : 'Run'; loop(); render(); }
+
+  function graph() {
+    const cv = $('cv'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+    g.clearRect(0, 0, W, H); g.strokeStyle = css('--line'); g.strokeRect(0.5, 0.5, W - 1, H - 1);
+    g.strokeStyle = css('--accent'); g.lineWidth = 2; g.beginPath();
+    hist.forEach((v, k) => { const px = 6 + k * (W - 12) / 79, py = H - 8 - v / 64 * (H - 16); k ? g.lineTo(px, py) : g.moveTo(px, py); });
+    g.stroke(); g.fillStyle = css('--muted'); g.font = '11px ui-monospace,monospace'; g.fillText('population (0-64)', 8, 14);
+  }
+  function render() {
+    for (let i = 0; i < 64; i++) A.setPad(i, cells[i]);
+    A.setButton('track', 0, running ? 1 : 0); A.setButton('track', 4, wrap ? 1 : 0);
+    for (let k = 0; k < 4; k++) A.setButton('scene', k, k === rule ? 1 : 0);
+    $('gen').textContent = gen; $('pop').textContent = cells.filter(Boolean).length; $('rule').textContent = RULES[rule].name; $('ruleNow').textContent = ruleText(RULES[rule]);
+    $('sw').style.background = A.PALETTE[brush()]; $('rulesel').value = rule; $('wrap2').checked = wrap;
+    graph();
+  }
+  const scatter = () => { cells = cells.map(() => Math.random() < 0.35 ? BRUSH[A.rand(8)] : 0); hist = [cells.filter(Boolean).length]; gen = 0; render(); };
+  const clear = () => { cells.fill(0); hist = [0]; gen = 0; render(); };
+
+  A.onPad = (i, x, y, down) => { if (!down) return; cells[i] = cells[i] ? 0 : brush(); A.tone(55 + x * 2 + y, { dur: 0.15, type: 'sine', gain: 0.1 }); render(); };
+  A.onButton = (k, i, d) => {
+    if (!d) return;
+    if (k === 'track') { if (i === 0) setRun(!running); if (i === 1) step(); if (i === 2) scatter(); if (i === 3) clear(); if (i === 4) { wrap = !wrap; render(); } }
+    if (k === 'scene' && i < 4) { rule = i; render(); }
+  };
+  A.onFader = () => { loop(); render(); };
+  $('run').addEventListener('click', () => { A.audio(); setRun(!running); });
+  $('step').addEventListener('click', step); $('rand').addEventListener('click', scatter); $('clr').addEventListener('click', clear);
+  $('wrap2').addEventListener('change', e => { wrap = e.target.checked; render(); });
+  $('rulesel').addEventListener('change', e => { rule = +e.target.value; render(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+  // a small starting glider so the page is not blank
+  [[1, 0], [2, 1], [0, 2], [1, 2], [2, 2]].forEach(([x, y]) => { cells[y * 8 + x] = 5; });
+  render();
+})();
+</script>
+</body>
+</html>

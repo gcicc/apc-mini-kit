@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APC Shortcuts</title>
+<style>
+body{font:14px system-ui,"Segoe UI",sans-serif;margin:16px;color:#152031;background:#f4f6f8}
+h1{font-size:20px;margin:0 0 10px}
+.wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+.grid{display:grid;grid-template-columns:repeat(9,64px);gap:5px}
+.cell{height:64px;border:1px solid #bbb;border-radius:5px;background:#fff;font-size:11px;padding:3px;box-sizing:border-box;cursor:pointer;overflow:hidden;position:relative}
+.cell .n{position:absolute;bottom:2px;right:4px;color:#888;font-size:10px}
+.cell.sel{outline:3px solid #152031}
+.cell.hit{outline:3px solid #e3a008}
+.scene{border-radius:50%;text-align:center;line-height:56px;font-weight:600}
+.scene.cur{background:#30d158}
+.panel{background:#fff;border:1px solid #bbb;border-radius:6px;padding:12px;width:380px}
+label{display:block;margin:8px 0 2px;font-weight:600}
+input[type=text],select,textarea{width:100%;box-sizing:border-box;font:inherit;padding:4px}
+textarea{height:70px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.sw{width:26px;height:26px;border:1px solid #888;border-radius:4px;cursor:pointer}
+.sw.on{outline:3px solid #152031}
+#msg{margin-top:8px;min-height:18px}
+.err{color:#b00020}.ok{color:#0d7a6e}
+.hide{display:none}
+</style>
+</head>
+<body>
+<h1>APC mini shortcuts</h1>
+<div class="row" style="margin:0 0 10px">
+  <label style="margin:0">Page</label>
+  <input id="pageName" type="text" style="width:200px" placeholder="page name">
+  <button id="save">Save to device</button>
+  <button id="reload">Reload</button>
+  <span id="dirty"></span>
+  <strong id="conn"></strong>
+</div>
+<div class="wrap">
+  <div class="grid" id="grid"></div>
+  <div class="panel" id="panel">
+    <div id="none">Click a pad to edit it. Scene buttons on the right choose the page (same as on the device).</div>
+    <div id="form" class="hide">
+      <strong id="padTitle"></strong>
+      <label>Label</label><input id="f_label" type="text">
+      <label>Colour</label><div class="row" id="swatches" style="margin-top:0"></div>
+      <label>Action</label>
+      <select id="f_type">
+        <option value="">(empty)</option>
+        <option value="positron">Positron: open folder</option>
+        <option value="bookmarks">Chrome: open a bookmark folder</option>
+        <option value="url">Chrome: open URL(s)</option>
+        <option value="file">Open a file (or steam:// link)</option>
+        <option value="keys">Send keys (held while pad is held)</option>
+        <option value="sound">Play a sound (.wav)</option>
+        <option value="run">Run a program (with arguments)</option>
+        <option value="closeApps">Close apps by name</option>
+        <option value="closeAll">Close all programs (saves Office docs to 00-Inbox)</option>
+        <option value="tile">Tile an app's windows</option>
+        <option value="editor">Open this editor</option>
+      </select>
+      <div id="a_file" class="hide">
+        <label>File path</label><input id="f_path" type="text" placeholder="C:/Users/you/Documents/...">
+      </div>
+      <div id="a_run" class="hide">
+        <label>Program</label><input id="f_exe" type="text" placeholder="C:/Program Files/.../program.exe">
+        <label>Arguments (one per line)</label><textarea id="f_args"></textarea>
+        <label>Start in folder (optional)</label><input id="f_cwd" type="text">
+        <label>Window</label><select id="f_window"><option value="hidden">Hidden</option><option value="minimized">Minimised</option><option value="normal">Normal</option></select>
+      </div>
+      <div id="a_keys" class="hide">
+        <label>Keys, joined with + (e.g. M, F12, Win+Alt+G)</label><input id="f_keys" type="text">
+      </div>
+      <div id="a_closeApps" class="hide">
+        <label>Process names, comma separated (explorer = File Explorer windows only)</label><input id="f_apps" type="text" placeholder="explorer, chrome">
+      </div>
+      <div id="a_tile" class="hide">
+        <label>Process name</label><input id="f_app" type="text" placeholder="Positron">
+        <label><input id="f_minOthers" type="checkbox"> Minimise everything else</label>
+      </div>
+      <div id="a_closeAll" class="hide"><p>Keeps: <span id="protectList"></span> (edit "protect" in shortcuts.json).</p></div>
+      <div id="a_positron" class="hide">
+        <label>Folder</label><input id="f_folder" type="text" placeholder="C:/Users/you/Documents/...">
+        <div id="folderCheck"></div>
+        <label><input id="f_claude" type="checkbox"> Start claude in the terminal</label>
+      </div>
+      <div id="a_bookmarks" class="hide">
+        <label>Bookmark folder</label><select id="f_bm"></select>
+      </div>
+      <div id="a_url" class="hide">
+        <label>URLs (one per line)</label><textarea id="f_urls"></textarea>
+      </div>
+      <div id="a_chrome" class="hide">
+        <label><input id="f_newWindow" type="checkbox"> New Chrome window</label>
+      </div>
+      <label>Then open file (optional)</label><input id="f_then" type="text" placeholder="e.g. C:/Users/you/Documents/notes.txt">
+      <div class="row">
+        <button id="test">Test now</button>
+        <button id="clear">Clear pad</button>
+      </div>
+    </div>
+    <div id="msg"></div>
+  </div>
+</div>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const PALETTE = {3:'#f4f4f4',5:'#ff3b30',9:'#ff9500',13:'#ffd60a',21:'#30d158',37:'#32d6e6',45:'#2f6bff',53:'#c04dff'};
+  let cfg = null, page = 0, sel = null, dirty = false, lastHit = 0;
+  const cells = {};
+
+  function msg(t, cls){ $('msg').textContent = t; $('msg').className = cls || ''; }
+  function setDirty(d){ dirty = d; $('dirty').textContent = d ? 'Unsaved changes' : ''; }
+  async function api(path, body){
+    const r = await fetch(path, body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    return j;
+  }
+  function ensurePage(p){
+    while (cfg.pages.length <= p) cfg.pages.push({name: 'Page ' + (cfg.pages.length + 1), shortcuts: []});
+    return cfg.pages[p];
+  }
+  function shortcut(p, pad){ return (cfg.pages[p] && cfg.pages[p].shortcuts || []).find(s => s.pad === pad); }
+
+  // Grid: rows top to bottom are pads 56..63 down to 0..7, scene button at the end of each row.
+  function buildGrid(){
+    const g = $('grid');
+    for (let row = 7; row >= 0; row--){
+      for (let col = 0; col < 8; col++){
+        const n = row * 8 + col, d = document.createElement('div');
+        d.className = 'cell'; d.onclick = () => select(n);
+        g.appendChild(d); cells[n] = d;
+      }
+      const si = 7 - row, s = document.createElement('div');
+      s.className = 'cell scene'; s.textContent = si + 1; s.title = 'Page ' + (si + 1);
+      s.onclick = () => setPage(si, true);
+      g.appendChild(s); cells['s' + si] = s;
+    }
+  }
+  function render(){
+    for (let n = 0; n < 64; n++){
+      const s = shortcut(page, n), d = cells[n];
+      d.innerHTML = '';
+      d.style.background = s ? (PALETTE[s.color] || '#ddd') : '#fff';
+      if (s){ const t = document.createElement('div'); t.textContent = s.label || '(no label)'; d.appendChild(t); }
+      const k = document.createElement('span'); k.className = 'n'; k.textContent = n; d.appendChild(k);
+      d.classList.toggle('sel', n === sel);
+    }
+    for (let i = 0; i < 8; i++){
+      const has = cfg.pages[i] && cfg.pages[i].shortcuts && cfg.pages[i].shortcuts.length;
+      cells['s' + i].classList.toggle('cur', i === page);
+      cells['s' + i].style.borderStyle = has ? 'solid' : 'dashed';
+    }
+    $('pageName').value = cfg.pages[page] ? cfg.pages[page].name : 'Page ' + (page + 1);
+  }
+  async function setPage(p, tellDevice){
+    page = p; sel = null; showForm(); render();
+    if (tellDevice) try { await api('/api/page', {page: p}); } catch(e){ msg('Page switch failed: ' + e.message, 'err'); }
+  }
+
+  // ---- form
+  function showType(t){
+    $('a_positron').classList.toggle('hide', t !== 'positron');
+    $('a_bookmarks').classList.toggle('hide', t !== 'bookmarks');
+    $('a_url').classList.toggle('hide', t !== 'url');
+    $('a_run').classList.toggle('hide', t !== 'run');
+    $('a_chrome').classList.toggle('hide', t !== 'bookmarks' && t !== 'url');
+    ['file','keys','closeApps','tile','closeAll'].forEach(k => $('a_' + k).classList.toggle('hide', t !== (k === 'file' && t === 'sound' ? 'sound' : k)));
+    $('protectList').textContent = (cfg && cfg.protect || []).join(', ') || '(default consoles)';
+  }
+  function select(n){ sel = n; showForm(); render(); }
+  function showForm(){
+    $('none').classList.toggle('hide', sel !== null);
+    $('form').classList.toggle('hide', sel === null);
+    if (sel === null) return;
+    const s = shortcut(page, sel) || {color: 45, action: {}};
+    const a = s.action || {};
+    $('padTitle').textContent = 'Page ' + (page + 1) + ', pad ' + sel;
+    $('f_label').value = s.label || '';
+    $('f_type').value = a.type || '';
+    $('f_folder').value = a.type === 'positron' ? (a.folder || '') : '';
+    $('f_claude').checked = a.type === 'positron' ? !!a.claude : true;
+    $('f_bm').value = a.type === 'bookmarks' ? a.folder : '';
+    $('f_urls').value = a.type === 'url' ? (a.urls || []).join('\n') : '';
+    $('f_newWindow').checked = !!a.newWindow;
+    $('f_path').value = (a.type === 'file' || a.type === 'sound') ? (a.path || '') : '';
+    $('f_keys').value = a.type === 'keys' ? (a.keys || []).join('+') : '';
+    $('f_exe').value = a.type === 'run' ? (a.exe || '') : '';
+    $('f_args').value = a.type === 'run' ? (a.args || []).join('\n') : '';
+    $('f_cwd').value = a.type === 'run' ? (a.cwd || '') : '';
+    $('f_window').value = a.type === 'run' ? (a.window || 'hidden') : 'hidden';
+    $('f_apps').value = a.type === 'closeApps' ? (a.apps || []).join(', ') : '';
+    $('f_app').value = a.type === 'tile' ? (a.app || '') : 'Positron';
+    $('f_minOthers').checked = a.type === 'tile' ? !!a.minimizeOthers : true;
+    $('f_then').value = s.then || '';
+    drawSwatches(s.color);
+    showType(a.type || '');
+    checkFolder();
+  }
+  function drawSwatches(cur){
+    const w = $('swatches'); w.innerHTML = '';
+    Object.keys(PALETTE).forEach(v => {
+      const d = document.createElement('div'); d.className = 'sw' + (+v === cur ? ' on' : '');
+      d.style.background = PALETTE[v]; d.title = 'velocity ' + v;
+      d.onclick = () => { w.querySelectorAll('.sw').forEach(x => x.classList.remove('on')); d.classList.add('on'); d.dataset.v = v; w.dataset.cur = v; commit(); };
+      w.appendChild(d);
+    });
+    w.dataset.cur = cur;
+  }
+  // Write the form back into cfg on every change.
+  function commit(){
+    if (sel === null) return;
+    const pg = ensurePage(page), t = $('f_type').value;
+    pg.shortcuts = pg.shortcuts.filter(s => s.pad !== sel);
+    if (t){
+      let action = {type: t};
+      if (t === 'positron') action = {type: t, folder: $('f_folder').value.trim(), claude: $('f_claude').checked};
+      if (t === 'bookmarks') action = {type: t, folder: $('f_bm').value, newWindow: $('f_newWindow').checked};
+      if (t === 'url') action = {type: t, urls: $('f_urls').value.split('\n').map(x => x.trim()).filter(Boolean), newWindow: $('f_newWindow').checked};
+      if (t === 'file' || t === 'sound') action = {type: t, path: $('f_path').value.trim()};
+      if (t === 'run'){
+        action = {type: t, exe: $('f_exe').value.trim(), args: $('f_args').value.split('\n').map(x => x.trim()).filter(Boolean), window: $('f_window').value};
+        if ($('f_cwd').value.trim()) action.cwd = $('f_cwd').value.trim();
+      }
+      if (t === 'keys') action = {type: t, keys: $('f_keys').value.split('+').map(x => x.trim()).filter(Boolean)};
+      if (t === 'closeApps') action = {type: t, apps: $('f_apps').value.split(',').map(x => x.trim()).filter(Boolean)};
+      if (t === 'tile') action = {type: t, app: $('f_app').value.trim(), minimizeOthers: $('f_minOthers').checked};
+      const sc = {pad: sel, color: +$('swatches').dataset.cur || 45, label: $('f_label').value.trim(), action};
+      if ($('f_then').value.trim()) sc.then = $('f_then').value.trim();
+      pg.shortcuts.push(sc);
+      pg.shortcuts.sort((a, b) => b.pad - a.pad);
+    }
+    setDirty(true); render();
+  }
+  let folderTimer = null;
+  function checkFolder(){
+    clearTimeout(folderTimer);
+    const p = $('f_folder').value.trim();
+    if ($('f_type').value !== 'positron' || !p){ $('folderCheck').textContent = ''; return; }
+    folderTimer = setTimeout(async () => {
+      try { const j = await api('/api/folder?path=' + encodeURIComponent(p));
+        $('folderCheck').textContent = j.exists ? 'Folder found' : 'Folder not found';
+        $('folderCheck').className = j.exists ? 'ok' : 'err'; } catch(e){}
+    }, 300);
+  }
+  ['f_label','f_folder','f_urls','f_path','f_keys','f_apps','f_app','f_then','f_exe','f_args','f_cwd'].forEach(id => $(id).addEventListener('input', commit));
+  ['f_claude','f_bm','f_newWindow','f_minOthers','f_window'].forEach(id => $(id).addEventListener('change', commit));
+  $('f_folder').addEventListener('input', checkFolder);
+  $('f_type').addEventListener('change', () => {
+    if ($('f_type').value === 'bookmarks' && $('f_bm').selectedIndex < 0) $('f_bm').selectedIndex = 0;
+    showType($('f_type').value); commit(); checkFolder();
+  });
+  $('pageName').addEventListener('input', () => { ensurePage(page).name = $('pageName').value; setDirty(true); });
+  $('clear').onclick = () => { $('f_type').value = ''; $('f_label').value = ''; showType(''); commit(); };
+  $('test').onclick = async () => {
+    if (dirty){ msg('Save first, then test (the device runs the saved version).', 'err'); return; }
+    try { const j = await api('/api/run', {page, pad: sel}); msg(j.ok ? 'Ran pad ' + sel : 'Nothing assigned', j.ok ? 'ok' : 'err'); }
+    catch(e){ msg('Test failed: ' + e.message, 'err'); }
+  };
+  $('save').onclick = async () => {
+    try { await api('/api/config', cfg); setDirty(false); msg('Saved. Device updated.', 'ok'); }
+    catch(e){ msg('Save failed: ' + e.message, 'err'); }
+  };
+  $('reload').onclick = () => load();
+  window.addEventListener('beforeunload', e => { if (dirty){ e.preventDefault(); e.returnValue = ''; } });
+
+  async function load(){
+    try {
+      cfg = await api('/api/config');
+      if (!cfg.pages) cfg.pages = [];
+      const st = await api('/api/state'); page = st.page || 0;
+      sel = null; setDirty(false); showForm(); render(); msg('');
+    } catch(e){ msg('Could not reach the listener: ' + e.message + '. Is apc-shortcuts.cmd running?', 'err'); }
+  }
+  async function loadBookmarks(){
+    try {
+      const list = await api('/api/bookmarks');
+      $('f_bm').innerHTML = list.map(b => '<option value="' + b.path.replace(/"/g,'&quot;') + '">' + b.path.replace(/</g,'&lt;') + ' (' + b.urls + ')</option>').join('');
+    } catch(e){ $('f_bm').innerHTML = '<option value="">(bookmarks unavailable)</option>'; }
+  }
+  // Follow the device: page changes and pad presses.
+  setInterval(async () => {
+    if (!cfg) return;
+    try {
+      const st = await api('/api/state');
+      $('conn').textContent = st.ableton ? 'Ableton Live has the APC - buttons return when Live closes'
+        : (st.connected === false ? 'Waiting for the APC...' : '');
+      if (st.page !== page && !dirty) setPage(st.page, false);
+      if (st.lastPress && st.lastPress.t !== lastHit){
+        lastHit = st.lastPress.t;
+        const c = cells[st.lastPress.note];
+        if (c){ c.classList.add('hit'); setTimeout(() => c.classList.remove('hit'), 400); }
+      }
+    } catch(e){}
+  }, 500);
+
+  buildGrid(); loadBookmarks(); load();
+})();
+</script>
+</body>
+</html>

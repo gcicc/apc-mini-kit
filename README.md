@@ -1,0 +1,98 @@
+# APC mini kit — soundboard and games
+
+Turns an **AKAI APC mini mk2** into a soundboard and a game pad on a Windows PC.
+Nothing to install: it runs on the PowerShell and browser that Windows already has.
+
+## What you need
+
+- Windows 10 or 11
+- The APC mini mk2, plugged in by USB
+- Google Chrome or Microsoft Edge (the games use the browser's MIDI support)
+
+## Set up (once)
+
+1. On this page, click the green **Code** button, then **Download ZIP**.
+2. Right-click the downloaded ZIP, choose **Properties**, tick **Unblock** at the bottom, click OK.
+   (This stops Windows asking about every file.)
+3. Right-click the ZIP again, **Extract All…**, and put the folder somewhere permanent,
+   such as `Documents\apc-mini-kit`.
+4. Open that folder and double-click **`start.cmd`**.
+   - If Windows says *"Windows protected your PC"*, click **More info**, then **Run anyway**.
+   - A small window starts minimised on the taskbar (that is the listener: leave it running),
+     and the pad map opens in your browser.
+5. The pads light up. Press one.
+
+Optional: double-click **`start-with-windows.cmd`** so it starts by itself every time the PC
+starts. `stop-starting-with-windows.cmd` undoes that.
+
+## Using it
+
+| Control | What it does |
+|---|---|
+| Right-hand column, **top button** | Page 1: **Soundboard** (64 clips) |
+| Right-hand column, **second button** | Page 2: **Games** |
+| The 9th fader (far right) | Windows volume |
+| Any lit pad | Plays its sound or opens its game |
+
+A new sound cuts off the one still playing. The page you are on blinks in the right-hand column.
+
+### Soundboard rows (top to bottom)
+
+1. Family Guy and friends (Giggity, Pepperidge Farm, Shut up Meg…)
+2. Reaction stings (bad joke, fail, air horn, applause, flag on the play…)
+3. Looney Tunes effects
+4. Sci-fi effects (thunder, laser, transporter, UFO…)
+5. Sitcom transitions by decade
+6. Seinfeld transitions
+7. Game shows (Price Is Right, Family Feud, Wheel, Jeopardy)
+8. Michael Scott (That's what she said…)
+
+The pad map in the browser shows every page; click a pad to see what it does.
+
+### Games (page 2)
+
+| Pad (top row, left to right) | Game |
+|---|---|
+| 1 | **Pad Guitar** — a playable guitar: fret on the pads, pick or strum, chord shapes built in |
+| 2 | **Triad Hunt** — find the chord on a grid of notes |
+| 3 | **Hillside Roller** — shape the ground with the faders, roll the ball over coins |
+| 4 | **Echo Garden** — repeat a growing sequence of pads (memory game) |
+| 5 | **Colour Garden** — a colourful Game of Life you seed with the pads |
+| 6 | **Pad Clock** — the time on the pads |
+| 7 | **Light Show** — eight colour patterns; pads make ripples |
+
+On the bottom row, the left pad opens the pad map and the right pad opens a page listing all
+the games. When a game page opens, the soundboard steps aside and
+the game takes over the pads; close the game's browser tab to get the soundboard back.
+The first time, click **Connect MIDI** at the top of the game page and **Allow** when the
+browser asks; after that the games connect by themselves. Each game page explains its controls.
+
+## Changing pads
+
+The pad map (http://localhost:47800 while the listener runs) is also an editor: click a pad
+to change its name, colour or what it does, then **Save**. Your own sounds work too: drop a
+`.wav` file into the `sounds` folder and point a pad at `sounds/yourfile.wav`.
+Only `.wav` files play.
+
+## If something is wrong
+
+- **Pads stay dark:** check the USB cable, then close the listener window and run `start.cmd` again.
+- **Ableton Live:** the APC came with Ableton Live Lite. While Live is open, the listener hands
+  the APC over to Live; when Live closes, the soundboard comes back on its own.
+- **Something else:** `listener.log` in this folder records everything the listener saw.
+  Send it to whoever set this up.
+
+## What is in the folder
+
+| File | What it is |
+|---|---|
+| `start.cmd` | Starts everything |
+| `apc-shortcuts.ps1` | The listener: lights the pads, plays sounds, opens games, serves the pad map |
+| `shortcuts.json` | Which pad does what (the editor writes this) |
+| `editor.html` | The pad map / editor page |
+| `games/` | The games (plain web pages) |
+| `sounds/` | The soundboard clips |
+| `midi-probe.html` | A test page that shows every message the APC sends |
+
+The sound clips are short TV and game-show excerpts gathered from 101soundboards.com for
+personal fun; they belong to their owners.

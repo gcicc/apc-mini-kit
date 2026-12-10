@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APC mini games</title>
+<style>
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.game{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink)}
+.game:hover{border-color:var(--accent)}
+.game h2{font-size:19px;margin:0}
+.tag{font:12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <h1>APC mini games</h1>
+  <p class="note" style="margin:0">Four small original games for the AKAI APC mini mk2. Each mirrors the 8x8 grid on screen, so every game also plays with the mouse and keyboard. Press Connect MIDI here or on a game page (Chrome or Edge); once granted, the games reconnect on their own.</p>
+  <div class="games">
+    <a class="card game" href="guitar.html"><span class="tag">Instrument</span><h2>Pad Guitar</h2><span>Six pad rows are the six strings, columns are frets. Fret and pluck, strum, or press a chord shape; the screen names the chord.</span></a>
+    <a class="card game" href="chords.html"><span class="tag">Music / theory</span><h2>Triad Hunt</h2><span>Pads form a Tonnetz (fifths across, major thirds up). Find the three notes of the named chord, as fast as you can.</span></a>
+    <a class="card game" href="terrain.html"><span class="tag">Faders / reflex</span><h2>Hillside Roller</h2><span>Faders set the height of eight ground columns while a ball sweeps across: land on the coins, dodge the spikes.</span></a>
+    <a class="card game" href="echo.html"><span class="tag">Memory / ear</span><h2>Echo Garden</h2><span>Repeat a growing sequence of pentatonic pads. The lit field widens as the sequence grows.</span></a>
+    <a class="card game" href="life.html"><span class="tag">Sandbox</span><h2>Colour Garden</h2><span>Plant coloured cells and watch them live and die by cellular-automaton rules. Faders set speed, colour and spark.</span></a>
+    <a class="card game" href="clock.html"><span class="tag">Display</span><h2>Pad Clock</h2><span>The time on the pads: hour in orange, then minutes in blue, with the seconds filling the bottom row.</span></a>
+    <a class="card game" href="lights.html"><span class="tag">Eye candy</span><h2>Light Show</h2><span>Eight colour patterns (rainbow, rings, spiral, plasma, rain, fireworks, scanner, heartbeat) that cycle on their own; press a pad to send a ripple.</span></a>
+  </div>
+  <p class="note">Mapping of notes and faders is partly unverified; see README.md. All device numbers sit in one table at the top of apc.js.</p>
+</div>
+<script src="apc.js"></script>
+<script>APC.mountBar(document.getElementById('wrap'), { home: false });</script>
+</body>
+</html>

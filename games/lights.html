@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light Show - APC mini games</title>
+<style>
+table.k{border-collapse:collapse;font:12px var(--mono);margin-top:8px} table.k td{padding:2px 12px 2px 0;color:var(--muted)} table.k td:first-child{color:var(--ink)}
+.now{font:600 22px var(--mono);margin:4px 0 8px}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <h1>Light Show</h1>
+  <div class="cols">
+    <div id="mount"></div>
+    <div class="card">
+      <div class="now" id="now">Rainbow</div>
+      <p class="note">Eye candy, nothing to win. Pick a pattern with a scene button (the round buttons on the right), or let it cycle on its own. Press any pad to send a ripple out from it, over whatever is playing.</p>
+      <table class="k">
+        <tr><td>Scene 1</td><td>Rainbow: diagonal colour bands rolling across</td></tr>
+        <tr><td>Scene 2</td><td>Rings: colour circles spreading from the centre</td></tr>
+        <tr><td>Scene 3</td><td>Spiral: a pinwheel turning</td></tr>
+        <tr><td>Scene 4</td><td>Plasma: slow, swirling colour fields</td></tr>
+        <tr><td>Scene 5</td><td>Rain: drops falling down the columns</td></tr>
+        <tr><td>Scene 6</td><td>Fireworks: bursts that bloom and fade</td></tr>
+        <tr><td>Scene 7</td><td>Scanner: a beam sweeping side to side</td></tr>
+        <tr><td>Scene 8</td><td>Heartbeat: a checkerboard that pulses</td></tr>
+        <tr><td>Track 1</td><td>auto-cycle: a new pattern every 15 s (on at start)</td></tr>
+        <tr><td>Fader 1</td><td>speed (slow to fast)</td></tr>
+        <tr><td>Pads</td><td>a ripple from the pad you press</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="apc.js"></script>
+<script>
+(function () {
+  const A = APC, $ = id => document.getElementById(id), C = A.COLOR;
+  const NAMES = ['Rainbow', 'Rings', 'Spiral', 'Plasma', 'Rain', 'Fireworks', 'Scanner', 'Heartbeat'];
+  A.mountBar($('wrap'));
+  A.mountGrid($('mount'), { sceneLabels: NAMES, trackLabels: ['Auto-cycle'], faderLabels: ['speed'] });
+
+  const HUE = [C.red, C.orange, C.yellow, C.green, C.cyan, C.blue, C.purple];   // a 7-step colour wheel
+  const FADE = [C.white, C.yellow, C.orange, C.red];                           // hot to cold, for trails
+  const hue = k => HUE[((Math.floor(k) % 7) + 7) % 7];
+  let mode = 0, t = 0, auto = true, nextSwitch = Date.now() + 15000, timer = null;
+  let drops = [], bursts = [], ripples = [], scan = 0, scanDir = 1, trail = [];
+  A.setFader(0, 0.5, false);
+  const frameMs = () => Math.round(330 - 250 * A.faders[0]);   // about 3 to 12 frames a second
+
+  const frame = new Array(64);
+  const put = (x, y, v) => { if (x >= 0 && x < 8 && y >= 0 && y < 8) frame[y * 8 + x] = v; };
+
+  const PATTERNS = [
+    // 1 Rainbow
+    () => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) put(x, y, hue((x + y) / 1.5 + t)); },
+    // 2 Rings
+    () => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) put(x, y, hue(Math.hypot(x - 3.5, y - 3.5) * 1.2 - t)); },
+    // 3 Spiral
+    () => {
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const a = Math.atan2(y - 3.5, x - 3.5) / (2 * Math.PI) * 7, d = Math.hypot(x - 3.5, y - 3.5);
+        put(x, y, hue(a + d * 0.8 + t));
+      }
+    },
+    // 4 Plasma
+    () => {
+      const s = t * 0.35;
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const v = Math.sin(x * 0.7 + s) + Math.sin(y * 0.6 - s * 1.3) + Math.sin((x + y) * 0.45 + s * 0.7) + Math.sin(Math.hypot(x - 4, y - 4) * 0.8 - s);
+        put(x, y, hue((v + 4) / 8 * 7));
+      }
+    },
+    // 5 Rain
+    () => {
+      if (Math.random() < 0.7) drops.push({ x: A.rand(8), y: 7, c: Math.random() < 0.8 ? C.cyan : C.blue });
+      drops.forEach(d => { put(d.x, d.y, C.white); put(d.x, d.y + 1, d.c); put(d.x, d.y + 2, C.blue); d.y--; });
+      drops = drops.filter(d => d.y > -3);
+    },
+    // 6 Fireworks
+    () => {
+      if (Math.random() < 0.25 || !bursts.length) bursts.push({ x: 1 + A.rand(6), y: 2 + A.rand(5), r: 0, c: HUE[A.rand(7)] });
+      bursts.forEach(b => {
+        for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+          const d = Math.hypot(x - b.x, y - b.y);
+          if (Math.abs(d - b.r) < 0.6) put(x, y, b.r < 1 ? C.white : b.c);
+          else if (d < b.r - 0.6 && b.r - d < 1.6) put(x, y, FADE[Math.min(3, Math.floor(b.r / 1.5))]);
+        }
+        b.r += 0.7;
+      });
+      bursts = bursts.filter(b => b.r < 6);
+    },
+    // 7 Scanner
+    () => {
+      trail.unshift(scan); trail = trail.slice(0, 4);
+      const TRAIL = [C.red, C.orange, C.yellow, C.purple];         // beam, then fading tail
+      for (let k = trail.length - 1; k >= 0; k--) for (let y = 0; y < 8; y++) put(trail[k], y, TRAIL[k]);
+      for (let y = 0; y < 8; y++) if (y === 3 || y === 4) put(scan, y, C.white);
+      scan += scanDir; if (scan === 7 || scan === 0) scanDir = -scanDir;
+    },
+    // 8 Heartbeat
+    () => {
+      const beat = [1, 1, 0, 1, 1, 0, 0, 0][Math.floor(t) % 8], c = HUE[Math.floor(t / 8) % 7];
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const on = (x + y) % 2 === 0;
+        put(x, y, beat ? (on ? c : C.white) : (on ? c : 0));
+      }
+    }
+  ];
+
+  function drawRipples() {
+    ripples.forEach(r => {
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const d = Math.hypot(x - r.x, y - r.y);
+        if (Math.abs(d - r.r) < 0.55) put(x, y, r.r < 0.5 ? C.white : r.c);
+      }
+      r.r += 0.8;
+    });
+    ripples = ripples.filter(r => r.r < 11);
+  }
+
+  function setMode(m) {
+    mode = m; t = 0; drops = []; bursts = []; trail = [];
+    $('now').textContent = NAMES[mode] + (auto ? ' (auto-cycle)' : '');
+  }
+
+  function tick() {
+    if (auto && Date.now() >= nextSwitch) { setMode((mode + 1) % 8); nextSwitch = Date.now() + 15000; }
+    frame.fill(0);
+    PATTERNS[mode]();
+    drawRipples();
+    for (let i = 0; i < 64; i++) A.setPad(i, frame[i]);
+    for (let k = 0; k < 8; k++) A.setButton('scene', k, k === mode ? 1 : 0);
+    A.setButton('track', 0, auto ? 1 : 0);
+    t++;
+    timer = setTimeout(tick, frameMs());
+  }
+
+  A.onPad = (i, x, y, down) => { if (down) ripples.push({ x, y, r: 0, c: HUE[A.rand(7)] }); };
+  A.onButton = (k, i, d) => {
+    if (!d) return;
+    if (k === 'scene') { setMode(i); nextSwitch = Date.now() + 15000; }
+    if (k === 'track' && i === 0) { auto = !auto; nextSwitch = Date.now() + 15000; setMode(mode); }
+  };
+  setMode(0);
+  tick();
+})();
+</script>
+</body>
+</html>

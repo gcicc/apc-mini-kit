@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pad Clock - APC mini games</title>
+<style>
+.big{font:600 44px var(--mono);letter-spacing:.04em;margin:6px 0}
+table.k{border-collapse:collapse;font:12px var(--mono);margin-top:8px} table.k td{padding:2px 12px 2px 0;color:var(--muted)} table.k td:first-child{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <h1>Pad Clock</h1>
+  <div class="cols">
+    <div id="mount"></div>
+    <div class="card">
+      <div class="big" id="now">--:--</div>
+      <p class="note">The pads show the time in two halves, because two digits are all an 8 x 8 grid can hold at a readable size. <b>Orange</b> digits are the hour; <b>blue</b> digits are the minutes. Each half shows for 3 seconds, and the pad just above the bottom-right corner is lit in the colour of the half on show. The bottom row fills one pad every 7.5 seconds, so a full row is a minute.</p>
+      <table class="k">
+        <tr><td>Track 1</td><td>12-hour / 24-hour</td></tr>
+        <tr><td>Fader 1</td><td>how long each half shows (1 to 6 s)</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+<script src="apc.js"></script>
+<script>
+(function () {
+  const A = APC, $ = id => document.getElementById(id);
+  A.mountBar($('wrap'));
+  A.mountGrid($('mount'), { trackLabels: ['12 / 24 h'], faderLabels: ['half duration'] });
+
+  // 3 x 5 digits, rows top to bottom
+  const FONT = {
+    0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'],
+    2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '111', '001', '111'],
+    4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'],
+    6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '010', '010', '010'],
+    8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111']
+  };
+  const HOUR = A.COLOR.orange, MIN = A.COLOR.blue, SEC = A.COLOR.green;
+  let h24 = false, showMinutes = false, flipAt = 0;
+  try { h24 = localStorage.getItem('apc.clock.h24') === '1'; } catch (e) { /* ignore */ }
+  A.setFader(0, 0.4, false);
+
+  const halfMs = () => 1000 + 5000 * A.faders[0];
+
+  function digit(d, x0, vel) {
+    FONT[d].forEach((row, r) => { for (let c = 0; c < 3; c++) if (row[c] === '1') A.setPadXY(x0 + c, 7 - r, vel); });
+  }
+
+  function draw() {
+    const t = new Date(), now = Date.now();
+    if (now >= flipAt) { showMinutes = !showMinutes; flipAt = now + halfMs(); }
+    let h = t.getHours(); if (!h24) h = h % 12 || 12;
+    const m = t.getMinutes(), s = t.getSeconds();
+    const val = showMinutes ? m : h, vel = showMinutes ? MIN : HOUR;
+    A.clearAll();
+    digit(Math.floor(val / 10), 0, vel);                    // always two digits: 09, not 9
+    digit(val % 10, 4, vel);
+    A.setPadXY(7, 1, vel);                                  // which half is on show, clear of the digits
+    const lit = Math.floor(s / 7.5) + 1;                    // seconds bar: 1-8 pads
+    for (let x = 0; x < lit; x++) A.setPadXY(x, 0, SEC);
+    A.setButton('track', 0, h24 ? 1 : 0);
+    A.flush();
+    const hh = String(h).padStart(2, '0');
+    $('now').textContent = hh + ':' + String(m).padStart(2, '0') + (h24 ? '' : (t.getHours() < 12 ? ' AM' : ' PM'));
+  }
+
+  A.onButton = (k, i, d) => {
+    if (!d || k !== 'track' || i !== 0) return;
+    h24 = !h24; try { localStorage.setItem('apc.clock.h24', h24 ? '1' : '0'); } catch (e) { /* ignore */ }
+    draw();
+  };
+  A.onFader = () => { flipAt = Math.min(flipAt, Date.now() + halfMs()); };
+  setInterval(draw, 250);
+  draw();
+})();
+</script>
+</body>
+</html>

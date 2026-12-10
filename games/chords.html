@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Triad Hunt - APC mini games</title>
+<style>
+.target{font:700 44px/1.1 var(--body);margin:4px 0}
+.found{display:flex;gap:8px;margin:8px 0;min-height:34px}
+.chip{border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:600 15px var(--mono);background:var(--bg);color:var(--muted)}
+.chip.got{background:#ffd60a;color:#0b1220;border-color:transparent}
+#msg{min-height:24px;font-weight:600}
+#msg.bad{color:#ff3b30} #msg.good{color:#1c9c45}
+.why{font-size:13px;color:var(--muted);min-height:40px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <h1>Triad Hunt</h1>
+  <div class="cols">
+    <div id="mount"></div>
+    <div class="card">
+      <div class="stats"><div>Round<b id="round">0/10</b></div><div>Score<b id="score">0</b></div><div>Best<b id="best">0</b></div></div>
+      <div class="target" id="target">Press Start</div>
+      <div class="found" id="found"></div>
+      <div id="msg"></div>
+      <div class="row">
+        <button class="primary" id="start">Start</button>
+        <label><input type="checkbox" id="hint"> Hints (light the chord's notes)</label>
+      </div>
+      <p class="note">The grid is a Tonnetz: going right climbs a perfect fifth, going up climbs a major third, so every pitch class repeats in many places. Press one pad for each note of the named chord (any pad with that note counts, any order). A wrong note clears your progress. Faster is worth more; no hints is worth +5.</p>
+      <p class="why" id="why"></p>
+      <p class="note mono">Scene 1 = Start. Scene 2 = toggle hints. Red pad = C. Blue pads = the other natural notes.</p>
+    </div>
+  </div>
+</div>
+<script src="apc.js"></script>
+<script>
+(function () {
+  const A = APC, C = A.COLOR, NAMES = A.NOTE_NAMES, $ = id => document.getElementById(id);
+  A.mountBar($('wrap'));
+  A.mountGrid($('mount'), { sceneLabels: ['Start', 'Hints'], legend: 'Pad = pitch class; fifths run right, major thirds run up.' });
+
+  const pc = (x, y) => (7 * x + 4 * y) % 12;
+  const midi = p => 60 + p;
+  const NATURAL = new Set([0, 2, 4, 5, 7, 9, 11]);
+  const QUAL = {
+    major: { name: 'major', iv: [0, 4, 7], tri: 'a triangle pointing one way: a fifth right, a major third up, and a minor third back' },
+    minor: { name: 'minor', iv: [0, 3, 7], tri: 'the major triangle flipped over: same root and fifth, third one semitone lower' },
+    dim:   { name: 'diminished', iv: [0, 3, 6], tri: 'two stacked minor thirds with a tritone closing it' },
+    aug:   { name: 'augmented', iv: [0, 4, 8], tri: 'two stacked major thirds, a straight vertical line on this grid' }
+  };
+  const ROUNDS = 10;
+  let round = 0, score = 0, best = +(localStorage.getItem('apc.chords.best') || 0), target = null, found = new Set(), t0 = 0, active = false, lock = false;
+  $('best').textContent = best;
+
+  function baseColour(x, y) { const p = pc(x, y); return p === 0 ? C.red : NATURAL.has(p) ? C.blue : C.off; }
+  function paintBase() {
+    const hint = $('hint').checked;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const p = pc(x, y), i = y * 8 + x;
+      let c = baseColour(x, y);
+      if (active && target) {
+        if (found.has(p)) c = C.yellow;
+        else if (hint && target.set.has(p)) c = C.green;
+      }
+      A.setPad(i, c); A.setLabel(i, NAMES[p]);
+    }
+    A.setButton('scene', 0, active ? 0 : 2); A.setButton('scene', 1, hint ? 1 : 0);
+  }
+  function chip() {
+    const f = $('found'); f.innerHTML = '';
+    if (!target) return;
+    target.iv.forEach(p => { const d = document.createElement('div'); d.className = 'chip' + (found.has(p) ? ' got' : ''); d.textContent = found.has(p) ? NAMES[p] : '?'; f.appendChild(d); });
+  }
+  function nextRound() {
+    round++;
+    const qs = round <= 4 ? ['major', 'minor'] : ['major', 'minor', 'dim', 'aug'];
+    const q = QUAL[qs[A.rand(qs.length)]], root = A.rand(12);
+    target = { root, q, iv: q.iv.map(i => (root + i) % 12), set: new Set(q.iv.map(i => (root + i) % 12)) };
+    found = new Set(); t0 = performance.now(); lock = false;
+    $('round').textContent = round + '/' + ROUNDS;
+    $('target').textContent = NAMES[root] + ' ' + q.name;
+    $('msg').textContent = ''; $('msg').className = '';
+    chip(); paintBase();
+  }
+  function say(t, cls) { $('msg').textContent = t; $('msg').className = cls || ''; }
+  function finish() {
+    active = false; target = null;
+    if (score > best) { best = score; localStorage.setItem('apc.chords.best', best); $('best').textContent = best; }
+    $('target').textContent = 'Done: ' + score + ' points';
+    say(score >= best && score > 0 ? 'New best.' : 'Press Start to play again.', 'good');
+    $('start').textContent = 'Play again'; chip(); paintBase();
+  }
+  function start() { A.audio(); round = 0; score = 0; active = true; $('score').textContent = 0; $('why').textContent = ''; $('start').textContent = 'Restart'; nextRound(); }
+
+  A.onPad = (i, x, y, down) => {
+    if (!down) return;
+    const p = pc(x, y);
+    A.tone(midi(p), { dur: 0.5, type: 'triangle' });
+    if (!active || lock) return;
+    if (!target.set.has(p)) {
+      A.tone(midi(p) - 24, { dur: 0.35, type: 'sawtooth', gain: 0.12, delay: 0.05 });
+      found.clear(); chip();
+      A.setPad(i, C.red); say(NAMES[p] + ' is not in ' + NAMES[target.root] + ' ' + target.q.name + '. Start over.', 'bad');
+      setTimeout(() => { if (active && !lock) paintBase(); }, 260);
+      return;
+    }
+    found.add(p); chip(); paintBase();
+    if (found.size === target.set.size) {
+      lock = true;
+      const secs = (performance.now() - t0) / 1000, pts = Math.max(1, 10 - Math.floor(secs)) + ($('hint').checked ? 0 : 5);
+      score += pts; $('score').textContent = score;
+      say('+' + pts + ' points (' + secs.toFixed(1) + ' s)', 'good');
+      $('why').textContent = NAMES[target.root] + ' ' + target.q.name + ' = ' + target.iv.map(n => NAMES[n]).join(' - ') + ': ' + target.q.tri + '.';
+      target.iv.forEach((n, k) => A.tone(midi(n), { dur: 1.1, delay: k * 0.08, gain: 0.2 }));
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (target.set.has(pc(x, y))) A.setPadXY(x, y, C.green);
+      setTimeout(() => { round >= ROUNDS ? finish() : nextRound(); }, 1500);
+    }
+  };
+  A.onButton = (kind, idx, down) => {
+    if (!down || kind !== 'scene') return;
+    if (idx === 0) start();
+    if (idx === 1) { $('hint').checked = !$('hint').checked; paintBase(); }
+  };
+  $('start').addEventListener('click', start);
+  $('hint').addEventListener('change', paintBase);
+  paintBase(); chip();
+})();
+</script>
+</body>
+</html>

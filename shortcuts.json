@@ -1,0 +1,707 @@
+{
+  "version": 2,
+  "faders": {
+    "56": "volume"
+  },
+  "protect": [
+    "WindowsTerminal",
+    "OpenConsole",
+    "conhost",
+    "cmd",
+    "powershell",
+    "pwsh"
+  ],
+  "pages": [
+    {
+      "name": "Soundboard",
+      "shortcuts": [
+        {
+          "pad": 56,
+          "color": 13,
+          "label": "I'm rich",
+          "action": {
+            "type": "sound",
+            "path": "sounds/i-m-rich-biatch.wav"
+          }
+        },
+        {
+          "pad": 57,
+          "color": 53,
+          "label": "Giggity",
+          "action": {
+            "type": "sound",
+            "path": "sounds/giggity.wav"
+          }
+        },
+        {
+          "pad": 58,
+          "color": 53,
+          "label": "Giggity 2",
+          "action": {
+            "type": "sound",
+            "path": "sounds/giggity-2.wav"
+          }
+        },
+        {
+          "pad": 59,
+          "color": 53,
+          "label": "Giggity 3",
+          "action": {
+            "type": "sound",
+            "path": "sounds/giggity-3.wav"
+          }
+        },
+        {
+          "pad": 60,
+          "color": 53,
+          "label": "Pepperidge Farm",
+          "action": {
+            "type": "sound",
+            "path": "sounds/pepperidge-farm.wav"
+          }
+        },
+        {
+          "pad": 61,
+          "color": 53,
+          "label": "Shut up, Meg",
+          "action": {
+            "type": "sound",
+            "path": "sounds/shut-up-meg.wav"
+          }
+        },
+        {
+          "pad": 62,
+          "color": 53,
+          "label": "PB&J Time",
+          "action": {
+            "type": "sound",
+            "path": "sounds/peanut-butter-jelly-time.wav"
+          }
+        },
+        {
+          "pad": 63,
+          "color": 53,
+          "label": "Bow chicka wow wow",
+          "action": {
+            "type": "sound",
+            "path": "sounds/bow-chicka-wow-wow.wav"
+          }
+        },
+        {
+          "pad": 48,
+          "color": 37,
+          "label": "Bad joke",
+          "action": {
+            "type": "sound",
+            "path": "sounds/bad-joke.wav"
+          }
+        },
+        {
+          "pad": 49,
+          "color": 37,
+          "label": "Fail",
+          "action": {
+            "type": "sound",
+            "path": "sounds/spongebob-fail.wav"
+          }
+        },
+        {
+          "pad": 50,
+          "color": 37,
+          "label": "Air horn",
+          "action": {
+            "type": "sound",
+            "path": "sounds/air-horn.wav"
+          }
+        },
+        {
+          "pad": 51,
+          "color": 37,
+          "label": "Face palm",
+          "action": {
+            "type": "sound",
+            "path": "sounds/face-palm.wav"
+          }
+        },
+        {
+          "pad": 52,
+          "color": 37,
+          "label": "Slap",
+          "action": {
+            "type": "sound",
+            "path": "sounds/slap.wav"
+          }
+        },
+        {
+          "pad": 53,
+          "color": 37,
+          "label": "Applause",
+          "action": {
+            "type": "sound",
+            "path": "sounds/applause.wav"
+          }
+        },
+        {
+          "pad": 54,
+          "color": 37,
+          "label": "Flag on the play",
+          "action": {
+            "type": "sound",
+            "path": "sounds/flag-on-the-play.wav"
+          }
+        },
+        {
+          "pad": 55,
+          "color": 37,
+          "label": "Not funny",
+          "action": {
+            "type": "sound",
+            "path": "sounds/not-funny.wav"
+          }
+        },
+        {
+          "pad": 40,
+          "color": 5,
+          "label": "Beep beep",
+          "action": {
+            "type": "sound",
+            "path": "sounds/looney-beep-beep.wav"
+          }
+        },
+        {
+          "pad": 41,
+          "color": 5,
+          "label": "Boing",
+          "action": {
+            "type": "sound",
+            "path": "sounds/looney-boing.wav"
+          }
+        },
+        {
+          "pad": 42,
+          "color": 5,
+          "label": "Zip away",
+          "action": {
+            "type": "sound",
+            "path": "sounds/looney-zip.wav"
+          }
+        },
+        {
+          "pad": 43,
+          "color": 5,
+          "label": "Tiptoe",
+          "action": {
+            "type": "sound",
+            "path": "sounds/looney-tiptoe.wav"
+          }
+        },
+        {
+          "pad": 44,
+          "color": 5,
+          "label": "Slide whistle",
+          "action": {
+            "type": "sound",
+            "path": "sounds/looney-slide-whistle.wav"
+          }
+        },
+        {
+          "pad": 45,
+          "color": 5,
+          "label": "Falling whistle",
+          "action": {
+            "type": "sound",
+            "path": "sounds/looney-falling-whistle.wav"
+          }
+        },
+        {
+          "pad": 46,
+          "color": 5,
+          "label": "Splat",
+          "action": {
+            "type": "sound",
+            "path": "sounds/looney-splat.wav"
+          }
+        },
+        {
+          "pad": 47,
+          "color": 5,
+          "label": "That's all folks",
+          "action": {
+            "type": "sound",
+            "path": "sounds/looney-thats-all-folks.wav"
+          }
+        },
+        {
+          "pad": 32,
+          "color": 3,
+          "label": "Thunder clap",
+          "action": {
+            "type": "sound",
+            "path": "sounds/scifi-thunder-clap.wav"
+          }
+        },
+        {
+          "pad": 33,
+          "color": 3,
+          "label": "Rolling thunder",
+          "action": {
+            "type": "sound",
+            "path": "sounds/scifi-thunder-rolling.wav"
+          }
+        },
+        {
+          "pad": 34,
+          "color": 3,
+          "label": "Tesla coil",
+          "action": {
+            "type": "sound",
+            "path": "sounds/scifi-tesla-coil.wav"
+          }
+        },
+        {
+          "pad": 35,
+          "color": 3,
+          "label": "Electric shock",
+          "action": {
+            "type": "sound",
+            "path": "sounds/scifi-electric-shock.wav"
+          }
+        },
+        {
+          "pad": 36,
+          "color": 3,
+          "label": "Laser",
+          "action": {
+            "type": "sound",
+            "path": "sounds/scifi-laser.wav"
+          }
+        },
+        {
+          "pad": 37,
+          "color": 3,
+          "label": "Transporter",
+          "action": {
+            "type": "sound",
+            "path": "sounds/scifi-transporter.wav"
+          }
+        },
+        {
+          "pad": 38,
+          "color": 3,
+          "label": "UFO",
+          "action": {
+            "type": "sound",
+            "path": "sounds/scifi-ufo.wav"
+          }
+        },
+        {
+          "pad": 39,
+          "color": 3,
+          "label": "Power up",
+          "action": {
+            "type": "sound",
+            "path": "sounds/scifi-power-up.wav"
+          }
+        },
+        {
+          "pad": 24,
+          "color": 45,
+          "label": "Sitcom '50s",
+          "action": {
+            "type": "sound",
+            "path": "sounds/sitcom-1.wav"
+          }
+        },
+        {
+          "pad": 25,
+          "color": 45,
+          "label": "Sitcom '60s",
+          "action": {
+            "type": "sound",
+            "path": "sounds/sitcom-2.wav"
+          }
+        },
+        {
+          "pad": 26,
+          "color": 45,
+          "label": "Sitcom '70s",
+          "action": {
+            "type": "sound",
+            "path": "sounds/sitcom-3.wav"
+          }
+        },
+        {
+          "pad": 27,
+          "color": 45,
+          "label": "Sitcom '80s",
+          "action": {
+            "type": "sound",
+            "path": "sounds/sitcom-4.wav"
+          }
+        },
+        {
+          "pad": 28,
+          "color": 45,
+          "label": "Sitcom '80s mock",
+          "action": {
+            "type": "sound",
+            "path": "sounds/sitcom-5.wav"
+          }
+        },
+        {
+          "pad": 29,
+          "color": 45,
+          "label": "Sitcom '80s 2",
+          "action": {
+            "type": "sound",
+            "path": "sounds/sitcom-6.wav"
+          }
+        },
+        {
+          "pad": 30,
+          "color": 45,
+          "label": "Sitcom '90s",
+          "action": {
+            "type": "sound",
+            "path": "sounds/sitcom-7.wav"
+          }
+        },
+        {
+          "pad": 31,
+          "color": 45,
+          "label": "Sitcom '90s 2",
+          "action": {
+            "type": "sound",
+            "path": "sounds/sitcom-8.wav"
+          }
+        },
+        {
+          "pad": 16,
+          "color": 9,
+          "label": "Seinfeld 1",
+          "action": {
+            "type": "sound",
+            "path": "sounds/seinfeld-1.wav"
+          }
+        },
+        {
+          "pad": 17,
+          "color": 9,
+          "label": "Seinfeld 2",
+          "action": {
+            "type": "sound",
+            "path": "sounds/seinfeld-2.wav"
+          }
+        },
+        {
+          "pad": 18,
+          "color": 9,
+          "label": "Seinfeld 3",
+          "action": {
+            "type": "sound",
+            "path": "sounds/seinfeld-3.wav"
+          }
+        },
+        {
+          "pad": 19,
+          "color": 9,
+          "label": "Seinfeld 4",
+          "action": {
+            "type": "sound",
+            "path": "sounds/seinfeld-4.wav"
+          }
+        },
+        {
+          "pad": 20,
+          "color": 9,
+          "label": "Seinfeld 5",
+          "action": {
+            "type": "sound",
+            "path": "sounds/seinfeld-5.wav"
+          }
+        },
+        {
+          "pad": 21,
+          "color": 9,
+          "label": "Seinfeld 6",
+          "action": {
+            "type": "sound",
+            "path": "sounds/seinfeld-6.wav"
+          }
+        },
+        {
+          "pad": 22,
+          "color": 9,
+          "label": "Seinfeld 7",
+          "action": {
+            "type": "sound",
+            "path": "sounds/seinfeld-7.wav"
+          }
+        },
+        {
+          "pad": 23,
+          "color": 9,
+          "label": "Seinfeld 8",
+          "action": {
+            "type": "sound",
+            "path": "sounds/seinfeld-8.wav"
+          }
+        },
+        {
+          "pad": 8,
+          "color": 21,
+          "label": "Come on down",
+          "action": {
+            "type": "sound",
+            "path": "sounds/game-come-on-down.wav"
+          }
+        },
+        {
+          "pad": 9,
+          "color": 21,
+          "label": "Price Is Right theme",
+          "action": {
+            "type": "sound",
+            "path": "sounds/game-price-is-right-theme.wav"
+          }
+        },
+        {
+          "pad": 10,
+          "color": 21,
+          "label": "Losing horn",
+          "action": {
+            "type": "sound",
+            "path": "sounds/game-losing-horn.wav"
+          }
+        },
+        {
+          "pad": 11,
+          "color": 21,
+          "label": "Feud: good answer",
+          "action": {
+            "type": "sound",
+            "path": "sounds/game-feud-ding.wav"
+          }
+        },
+        {
+          "pad": 12,
+          "color": 21,
+          "label": "Feud: strike",
+          "action": {
+            "type": "sound",
+            "path": "sounds/game-feud-strike.wav"
+          }
+        },
+        {
+          "pad": 13,
+          "color": 21,
+          "label": "Wheel: puzzle solved",
+          "action": {
+            "type": "sound",
+            "path": "sounds/game-wheel-solved.wav"
+          }
+        },
+        {
+          "pad": 14,
+          "color": 21,
+          "label": "Daily Double",
+          "action": {
+            "type": "sound",
+            "path": "sounds/game-daily-double.wav"
+          }
+        },
+        {
+          "pad": 15,
+          "color": 21,
+          "label": "Jeopardy think music",
+          "action": {
+            "type": "sound",
+            "path": "sounds/game-jeopardy-think.wav"
+          }
+        },
+        {
+          "pad": 0,
+          "color": 53,
+          "label": "That's what she said",
+          "action": {
+            "type": "sound",
+            "path": "sounds/michael-thats-what-she-said.wav"
+          }
+        },
+        {
+          "pad": 1,
+          "color": 53,
+          "label": "No God please no",
+          "action": {
+            "type": "sound",
+            "path": "sounds/michael-no-god-please-no.wav"
+          }
+        },
+        {
+          "pad": 2,
+          "color": 53,
+          "label": "I declare bankruptcy",
+          "action": {
+            "type": "sound",
+            "path": "sounds/michael-bankruptcy.wav"
+          }
+        },
+        {
+          "pad": 3,
+          "color": 53,
+          "label": "Something's happening",
+          "action": {
+            "type": "sound",
+            "path": "sounds/michael-somethings-happening.wav"
+          }
+        },
+        {
+          "pad": 4,
+          "color": 53,
+          "label": "Why are you the way",
+          "action": {
+            "type": "sound",
+            "path": "sounds/michael-why-are-you.wav"
+          }
+        },
+        {
+          "pad": 5,
+          "color": 53,
+          "label": "Boom, roasted",
+          "action": {
+            "type": "sound",
+            "path": "sounds/michael-boom-roasted.wav"
+          }
+        },
+        {
+          "pad": 6,
+          "color": 53,
+          "label": "A little stitious",
+          "action": {
+            "type": "sound",
+            "path": "sounds/michael-stitious.wav"
+          }
+        },
+        {
+          "pad": 7,
+          "color": 53,
+          "label": "I knew exactly what to do",
+          "action": {
+            "type": "sound",
+            "path": "sounds/michael-knew-exactly.wav"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Games",
+      "shortcuts": [
+        {
+          "pad": 56,
+          "color": 3,
+          "label": "Pad Guitar",
+          "action": {
+            "type": "url",
+            "urls": [
+              "http://localhost:47800/games/guitar.html"
+            ],
+            "newWindow": false
+          }
+        },
+        {
+          "pad": 57,
+          "color": 21,
+          "label": "Triad Hunt",
+          "action": {
+            "type": "url",
+            "urls": [
+              "http://localhost:47800/games/chords.html"
+            ],
+            "newWindow": false
+          }
+        },
+        {
+          "pad": 58,
+          "color": 9,
+          "label": "Hillside Roller",
+          "action": {
+            "type": "url",
+            "urls": [
+              "http://localhost:47800/games/terrain.html"
+            ],
+            "newWindow": false
+          }
+        },
+        {
+          "pad": 59,
+          "color": 53,
+          "label": "Echo Garden",
+          "action": {
+            "type": "url",
+            "urls": [
+              "http://localhost:47800/games/echo.html"
+            ],
+            "newWindow": false
+          }
+        },
+        {
+          "pad": 60,
+          "color": 37,
+          "label": "Colour Garden",
+          "action": {
+            "type": "url",
+            "urls": [
+              "http://localhost:47800/games/life.html"
+            ],
+            "newWindow": false
+          }
+        },
+        {
+          "pad": 7,
+          "color": 3,
+          "label": "All games (hub)",
+          "action": {
+            "type": "url",
+            "urls": [
+              "http://localhost:47800/games/"
+            ],
+            "newWindow": false
+          }
+        },
+        {
+          "pad": 61,
+          "color": 45,
+          "label": "Pad Clock",
+          "action": {
+            "type": "url",
+            "urls": [
+              "http://localhost:47800/games/clock.html"
+            ],
+            "newWindow": false
+          }
+        },
+        {
+          "pad": 62,
+          "color": 53,
+          "label": "Light Show",
+          "action": {
+            "type": "url",
+            "urls": [
+              "http://localhost:47800/games/lights.html"
+            ],
+            "newWindow": false
+          }
+        },
+        {
+          "pad": 0,
+          "color": 3,
+          "label": "Open the pad map (edit pads)",
+          "action": {
+            "type": "editor"
+          }
+        }
+      ]
+    }
+  ],
+  "appPages": []
+}

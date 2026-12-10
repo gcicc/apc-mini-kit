@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>APC mini Probe</title>
+<style>
+:root{
+  --bg:#EEF1F4; --panel:#FAFBFC; --ink:#152031; --muted:#5A6678; --line:#CBD3DC; --accent:#0D7A6E; --hit:#E3A008;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,monospace; --body:system-ui,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0D131A; --panel:#141C26; --ink:#E3E9F0; --muted:#93A0B3; --line:#2A3647; --accent:#35D2BD; --hit:#F5C04A; color-scheme:dark }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--body);padding:20px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:1150px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{margin:0;font-size:26px}
+.bar,.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}}
+label{color:var(--muted);font:12px var(--mono);text-transform:uppercase;letter-spacing:.05em}
+select,button,input[type=number]{font:13px var(--body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
+button{cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+#status{font:13px var(--mono)}
+.pads{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;max-width:520px}
+.pad{aspect-ratio:1;border-radius:6px;border:1px solid var(--line);background:var(--bg);font:11px var(--mono);color:var(--muted);display:flex;align-items:flex-end;justify-content:flex-start;padding:4px;cursor:pointer;user-select:none}
+.pad.side,.pad.track{border-radius:50%;aspect-ratio:1}
+.pad.hit{outline:3px solid var(--hit);outline-offset:-1px}
+.pad.blank{visibility:hidden}
+.faders{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.fader{display:flex;flex-direction:column;align-items:center;font:11px var(--mono);color:var(--muted)}
+.fader .rail{width:14px;height:90px;border:1px solid var(--line);border-radius:7px;position:relative;background:var(--bg)}
+.fader .fill{position:absolute;bottom:0;left:0;right:0;background:var(--accent);border-radius:7px}
+#log{font:12px/1.45 var(--mono);height:430px;overflow:auto;white-space:pre;margin:0;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+p.note{margin:6px 0 0;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>APC mini probe</h1>
+
+  <div class="bar">
+    <button id="connect" class="primary">Connect MIDI</button>
+    <label for="inSel">In</label><select id="inSel"></select>
+    <label for="outSel">Out</label><select id="outSel"></select>
+    <span id="status">Not connected.</span>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <strong>Controller</strong>
+      <p class="note">Press pads and buttons on the device: matching cells outline here. Click a cell to send it a note-on with the colour and channel below. Labels are the note numbers this page assumes; the log shows what the device really sends.</p>
+      <div class="pads" id="pads"></div>
+      <div class="faders" id="faders"></div>
+      <div class="row">
+        <label for="vel">Colour (velocity)</label><input id="vel" type="number" min="0" max="127" value="5">
+        <label for="ch">Channel</label><input id="ch" type="number" min="1" max="16" value="7">
+      </div>
+      <div class="row">
+        <button id="sweep">Palette sweep</button>
+        <button id="sweep2">Next 64</button>
+        <button id="alloff">All pads off</button>
+      </div>
+      <p class="note">Palette sweep lights pad n with velocity n (0–63); Next 64 shows 64–127. Note each pad's colour to map the palette.</p>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin:0 0 8px">
+        <strong style="flex:1">Incoming MIDI</strong>
+        <button id="clear">Clear</button>
+        <button id="copy">Copy log</button>
+      </div>
+      <pre id="log"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const logEl = $('log');
+  let access = null, input = null, output = null;
+  const cells = {};
+
+  function log(s){
+    const t = new Date().toISOString().slice(11,23);
+    logEl.textContent += t + '  ' + s + '\n';
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  const hex = b => b.toString(16).toUpperCase().padStart(2,'0');
+
+  // Assumed mk2 layout (unverified): pads 0-63 bottom-left upward, scene buttons 112-119 on the right,
+  // track buttons 100-107 along the bottom, shift 122.
+  const padsEl = $('pads');
+  for(let row=7; row>=0; row--){
+    for(let col=0; col<8; col++){ addCell(row*8+col,'pad'); }
+    addCell(112+(7-row),'pad side');
+  }
+  for(let col=0; col<8; col++) addCell(100+col,'pad track');
+  addCell(122,'pad side');
+  function addCell(note,cls){
+    const d=document.createElement('div'); d.className=cls; d.textContent=note; d.title='note '+note;
+    d.addEventListener('click',()=>send(note,+$('vel').value,+$('ch').value));
+    padsEl.appendChild(d); cells[note]=d;
+  }
+  const fadersEl=$('faders'), faders={};
+  for(let i=0;i<9;i++){
+    const cc=48+i, f=document.createElement('div'); f.className='fader';
+    f.innerHTML='<div class="rail"><div class="fill" style="height:0%"></div></div>CC'+cc;
+    fadersEl.appendChild(f); faders[cc]=f.querySelector('.fill');
+  }
+
+  function send(note,vel,ch){
+    if(!output){ log('No output port selected.'); return; }
+    const status=0x90|((ch-1)&15);
+    output.send([status,note&127,vel&127]);
+    log(`OUT  ${hex(status)} ${hex(note)} ${hex(vel)}   note-on ch${ch} note ${note} vel ${vel}`);
+  }
+
+  function onMsg(e){
+    const [s,d1=0,d2=0]=e.data, type=s&0xF0, ch=(s&15)+1;
+    let desc='';
+    if(type===0x90&&d2>0){ desc=`note-on  ch${ch} note ${d1} vel ${d2}`; flash(d1,true); }
+    else if(type===0x80||(type===0x90&&d2===0)){ desc=`note-off ch${ch} note ${d1}`; flash(d1,false); }
+    else if(type===0xB0){ desc=`CC       ch${ch} cc ${d1} value ${d2}`; if(faders[d1]) faders[d1].style.height=(d2/127*100)+'%'; }
+    else if(s===0xF0){ desc=`sysex ${e.data.length} bytes`; }
+    else desc='other';
+    log(`IN   ${[...e.data].slice(0,12).map(hex).join(' ')}   ${desc}`);
+  }
+  function flash(note,on){ const c=cells[note]; if(c) c.classList.toggle('hit',on); }
+
+  function fill(sel,ports){
+    sel.innerHTML='';
+    ports.forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; sel.appendChild(o); });
+    const apc=ports.find(p=>/apc/i.test(p.name)); if(apc) sel.value=apc.id;
+  }
+  function bind(){
+    if(input) input.onmidimessage=null;
+    input=access.inputs.get($('inSel').value)||null;
+    output=access.outputs.get($('outSel').value)||null;
+    if(input) input.onmidimessage=onMsg;
+    $('status').textContent=`In: ${input?input.name:'none'} · Out: ${output?output.name:'none'}`;
+  }
+  function refresh(){
+    const ins=[...access.inputs.values()], outs=[...access.outputs.values()];
+    fill($('inSel'),ins); fill($('outSel'),outs); bind();
+    log(`Ports: ${ins.length} in [${ins.map(p=>p.name).join(', ')}], ${outs.length} out [${outs.map(p=>p.name).join(', ')}]`);
+  }
+
+  $('connect').addEventListener('click',async()=>{
+    if(!navigator.requestMIDIAccess){ $('status').textContent='This browser has no Web MIDI. Use Chrome or Edge.'; return; }
+    try{
+      access=await navigator.requestMIDIAccess({sysex:false});
+      access.onstatechange=e=>{ log(`Port ${e.port.state}: ${e.port.type} ${e.port.name}`); refresh(); };
+      refresh();
+    }catch(err){ $('status').textContent='MIDI access refused: '+err.message+'. Try serving over http://localhost (see README).'; }
+  });
+  $('inSel').addEventListener('change',bind);
+  $('outSel').addEventListener('change',bind);
+  $('sweep').addEventListener('click',()=>{ for(let n=0;n<64;n++) send(n,n,+$('ch').value); });
+  $('sweep2').addEventListener('click',()=>{ for(let n=0;n<64;n++) send(n,64+n,+$('ch').value); });
+  $('alloff').addEventListener('click',()=>{ for(let n=0;n<64;n++) send(n,0,1); });
+  $('clear').addEventListener('click',()=>{ logEl.textContent=''; });
+  $('copy').addEventListener('click',()=>{
+    navigator.clipboard.writeText(logEl.textContent).then(()=>log('Log copied.'),()=>log('Copy failed: select the log text by hand.'));
+  });
+})();
+</script>
+</body>
+</html>
