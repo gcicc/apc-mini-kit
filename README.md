@@ -31,10 +31,22 @@ starts. `stop-starting-with-windows.cmd` undoes that.
 |---|---|
 | Right-hand column, **top button** | Page 1: **Soundboard** (64 clips) |
 | Right-hand column, **second button** | Page 2: **Games** |
+| Right-hand column, **third button** | Page 3: **Send to Greg** — the same 64 clips, played at Greg's house instead of yours |
 | The 9th fader (far right) | Windows volume |
 | Any lit pad | Plays its sound or opens its game |
 
 A new sound cuts off the one still playing. The page you are on blinks in the right-hand column.
+
+### Sending sounds to each other
+
+Page 3 has the same clips in the same places as the Soundboard. Press one and it plays out of
+Greg's speakers, not yours. When Greg sends you one, it plays here. That works whenever the
+listener is running and the PC is online, on whatever page you are on, even with the APC
+unplugged.
+
+The two listeners pass messages through ntfy.sh, a free public relay that needs no account.
+The private channel name is in `remote.json`. Delete that file to switch sending off at your
+end; put it back to switch it on again. The relay allows about 250 sends a day from each house.
 
 ### Soundboard rows (top to bottom)
 
@@ -89,6 +101,7 @@ Only `.wav` files play.
 | `start.cmd` | Starts everything |
 | `apc-shortcuts.ps1` | The listener: lights the pads, plays sounds, opens games, serves the pad map |
 | `shortcuts.json` | Which pad does what (the editor writes this) |
+| `remote.json` | The private channel for sending sounds between the two houses |
 | `editor.html` | The pad map / editor page |
 | `games/` | The games (plain web pages) |
 | `sounds/` | The soundboard clips |

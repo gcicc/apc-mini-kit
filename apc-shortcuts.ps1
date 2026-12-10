@@ -203,6 +203,105 @@ function Resolve-Local($p) {
   if (-not $p -or $p -match '^[a-z][a-z0-9+.-]*://' -or [IO.Path]::IsPathRooted($p)) { return $p }
   return (Join-Path $PSScriptRoot $p)
 }
+function Play-Sound($path) {
+  # Plays a .wav inside the listener (no player window). A new sound cuts off the previous one.
+  if (-not (Test-Path -LiteralPath $path)) { throw "Sound not found: $path" }
+  if ($script:player) { $script:player.Stop() }
+  $script:player = New-Object System.Media.SoundPlayer($path)
+  $script:player.Play()
+}
+
+# ---------------------------------------------------------------- remote (the other house)
+# remote.json next to this script turns on "remote" pads:
+#   {"server": "https://ntfy.sh", "topic": "apc-<random>", "soundDir": "sounds"}
+# A remote pad posts "<sender id> <clip file name>" to the topic. Every listener subscribed to
+# the topic plays its own copy of that clip from its soundDir, and ignores its own messages.
+# ntfy.sh is a free public relay with no account (limits: 250 messages a day per sender,
+# bursts of 60); the random topic name is the only key, so keep it private.
+$script:remote = $null
+$script:remoteMe = [guid]::NewGuid().ToString("N").Substring(0, 8)
+$script:remoteConnect = $null; $script:remoteReader = $null; $script:remoteRead = $null
+$script:remoteSends = New-Object System.Collections.ArrayList; $script:remoteRetry = [DateTime]::MinValue; $script:remoteLast = [DateTime]::Now
+function Load-Remote {
+  $f = Join-Path $PSScriptRoot "remote.json"
+  if (-not (Test-Path -LiteralPath $f)) { return }
+  $r = Get-Content $f -Raw -Encoding UTF8 | ConvertFrom-Json
+  if (-not $r.topic) { return }
+  $server = if ($r.server) { "$($r.server)".TrimEnd("/") } else { "https://ntfy.sh" }
+  $dir = if ($r.soundDir) { "$($r.soundDir)" } else { "sounds" }
+  $script:remote = [pscustomobject]@{ url = "$server/$($r.topic)"; soundDir = (Resolve-Local $dir) }
+  Add-Type -AssemblyName System.Net.Http
+  [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+  # .NET Framework allows 2 connections per host by default and the subscription holds one.
+  [Net.ServicePointManager]::DefaultConnectionLimit = [Math]::Max(10, [Net.ServicePointManager]::DefaultConnectionLimit)
+  # No proxy: on .NET Framework, proxy auto-detection can stall the first request (and the pad loop).
+  $handler = New-Object System.Net.Http.HttpClientHandler
+  $handler.UseProxy = $false
+  $script:remoteHttp = New-Object System.Net.Http.HttpClient($handler)
+  $script:remoteHttp.Timeout = [System.Threading.Timeout]::InfiniteTimeSpan   # the subscription stays open
+  Write-Host "Remote pads on: sounds from the other house play from $($script:remote.soundDir)"
+}
+function Reset-Remote($why) {
+  Write-Host "  !! remote: $why; reconnecting in 30 s"
+  $script:remoteConnect = $null; $script:remoteRead = $null
+  if ($script:remoteReader) { try { $script:remoteReader.Dispose() } catch { }; $script:remoteReader = $null }
+  $script:remoteRetry = [DateTime]::Now.AddSeconds(30)
+}
+function Receive-Remote($line) {
+  try { $e = $line | ConvertFrom-Json } catch { Write-Host "  !! remote: unreadable line ignored"; return }
+  if ($e.event -ne "message") { return }
+  $from, $name = "$($e.message)".Split(" ", 2)
+  if ($from -eq $script:remoteMe) { return }
+  if ($name -notmatch '^[A-Za-z0-9_.-]+\.wav$') { Write-Host "  !! remote: ignored '$($e.message)'"; return }
+  Write-Host "$(Get-Date -Format 'HH:mm:ss')  <- from the other house: $name"
+  try { Play-Sound (Join-Path $script:remote.soundDir $name) } catch { Write-Host "  !! $($_.Exception.Message)" }
+}
+function Poll-Remote {
+  # Called on every pass of the main loop; never blocks.
+  if (-not $script:remote) { return }
+  foreach ($t in @($script:remoteSends | Where-Object { $_.IsCompleted })) {
+    $script:remoteSends.Remove($t)
+    try {
+      if ($t.IsFaulted) { Write-Host "  !! remote send failed: $($t.Exception.InnerException.Message)" }
+      elseif ($t.IsCanceled) { Write-Host "  !! remote send canceled" }
+      else {
+        if (-not $t.Result.IsSuccessStatusCode) { Write-Host "  !! remote send refused: HTTP $([int]$t.Result.StatusCode)" }
+        $t.Result.Dispose()
+      }
+    } catch { Write-Host "  !! remote send: $($_.Exception.Message)" }
+  }
+  try {
+    if ($script:remoteConnect) {
+      if (-not $script:remoteConnect.IsCompleted) { return }
+      $t = $script:remoteConnect; $script:remoteConnect = $null
+      if ($t.IsFaulted) { Reset-Remote $t.Exception.InnerException.Message; return }
+      if (-not $t.Result.IsSuccessStatusCode) { Reset-Remote "HTTP $([int]$t.Result.StatusCode)"; return }
+      $script:remoteReader = New-Object System.IO.StreamReader($t.Result.Content.ReadAsStreamAsync().Result)
+      $script:remoteRead = $script:remoteReader.ReadLineAsync()
+      $script:remoteLast = [DateTime]::Now
+      Write-Host "Remote: listening for the other house."
+      return
+    }
+    if ($script:remoteRead) {
+      if (-not $script:remoteRead.IsCompleted) {
+        # The relay sends a keepalive about every 45 s; silence for 2 minutes means a dead link.
+        if (([DateTime]::Now - $script:remoteLast).TotalSeconds -gt 120) { Reset-Remote "no keepalive for 2 minutes" }
+        return
+      }
+      $t = $script:remoteRead
+      if ($t.IsFaulted) { Reset-Remote $t.Exception.InnerException.Message; return }
+      if ($null -eq $t.Result) { Reset-Remote "the relay closed the connection"; return }
+      $script:remoteLast = [DateTime]::Now
+      $script:remoteRead = $script:remoteReader.ReadLineAsync()
+      Receive-Remote $t.Result
+      return
+    }
+    if ([DateTime]::Now -ge $script:remoteRetry) {
+      $script:remoteConnect = $script:remoteHttp.GetAsync("$($script:remote.url)/json", [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead)
+    }
+  } catch { Reset-Remote $_.Exception.Message }
+}
+
 function Load-Config { $script:cfg = Get-Content $Config -Raw -Encoding UTF8 | ConvertFrom-Json }
 function Page-Shortcuts($p) {
   if ($p -lt @($script:cfg.pages).Count) { return @($script:cfg.pages[$p].shortcuts | Where-Object { $_ }) }
@@ -412,13 +511,16 @@ function Invoke-Action($a) {
       if ($a.path -notmatch '^[a-z][a-z0-9+.-]*://' -and -not (Test-Path -LiteralPath $a.path)) { throw "File not found: $($a.path)" }
       Start-Process -FilePath $a.path
     }
-    "sound" {
-      # Plays a .wav inside the listener (no player window). A new sound cuts off the previous one.
-      $a = [pscustomobject]@{ path = (Resolve-Local $a.path) }
-      if (-not (Test-Path -LiteralPath $a.path)) { throw "Sound not found: $($a.path)" }
-      if ($script:player) { $script:player.Stop() }
-      $script:player = New-Object System.Media.SoundPlayer($a.path)
-      $script:player.Play()
+    "sound" { Play-Sound (Resolve-Local $a.path) }
+    "remote" {
+      # Plays the clip at the other house, not here: sends its file name; the other listener
+      # plays its own copy from its soundDir (see remote.json).
+      if (-not $script:remote) { throw "No remote.json next to the listener, so there is no other house to send to" }
+      $name = [IO.Path]::GetFileName("$($a.path)")
+      if ($name -notmatch '^[A-Za-z0-9_.-]+\.wav$') { throw "Remote pads need a .wav file name of letters, digits, _ . - only (got '$name')" }
+      $body = New-Object System.Net.Http.StringContent("$($script:remoteMe) $name")
+      [void]$script:remoteSends.Add($script:remoteHttp.PostAsync($script:remote.url, $body))
+      Write-Host "     sent $name to the other house"
     }
     "run" {
       # A program with arguments, e.g. a Python script. window: hidden (default), minimized or normal.
@@ -600,6 +702,7 @@ function Handle($client) {
 
 # ---------------------------------------------------------------- main loop
 Load-Config
+try { Load-Remote } catch { Write-Host "  !! remote.json: $($_.Exception.Message) - remote pads off" }
 Write-Host "Editor: http://localhost:$Port/"
 if ($OpenEditor -and $http) { Start-Process "http://localhost:$Port/" }
 Write-Host "Scene buttons (right column) switch pages. Every incoming message is logged. Ctrl+C to stop."
@@ -615,6 +718,7 @@ try {
       $pending = $http.AcceptTcpClientAsync()
       Handle $client
     }
+    try { Poll-Remote } catch { Write-Host "  !! remote: $($_.Exception.Message)" }
     # Once a second: hand the APC to Ableton, take it back, or retry opening it.
     if ([DateTime]::Now -ge $nextCheck) {
       $nextCheck = [DateTime]::Now.AddSeconds(1)

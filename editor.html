@@ -54,6 +54,7 @@ textarea{height:70px}
         <option value="file">Open a file (or steam:// link)</option>
         <option value="keys">Send keys (held while pad is held)</option>
         <option value="sound">Play a sound (.wav)</option>
+        <option value="remote">Play a sound at the other house (.wav)</option>
         <option value="run">Run a program (with arguments)</option>
         <option value="closeApps">Close apps by name</option>
         <option value="closeAll">Close all programs (saves Office docs to 00-Inbox)</option>
@@ -167,7 +168,7 @@ textarea{height:70px}
     $('a_url').classList.toggle('hide', t !== 'url');
     $('a_run').classList.toggle('hide', t !== 'run');
     $('a_chrome').classList.toggle('hide', t !== 'bookmarks' && t !== 'url');
-    ['file','keys','closeApps','tile','closeAll'].forEach(k => $('a_' + k).classList.toggle('hide', t !== (k === 'file' && t === 'sound' ? 'sound' : k)));
+    ['file','keys','closeApps','tile','closeAll'].forEach(k => $('a_' + k).classList.toggle('hide', t !== (k === 'file' && (t === 'sound' || t === 'remote') ? t : k)));
     $('protectList').textContent = (cfg && cfg.protect || []).join(', ') || '(default consoles)';
   }
   function select(n){ sel = n; showForm(); render(); }
@@ -185,7 +186,7 @@ textarea{height:70px}
     $('f_bm').value = a.type === 'bookmarks' ? a.folder : '';
     $('f_urls').value = a.type === 'url' ? (a.urls || []).join('\n') : '';
     $('f_newWindow').checked = !!a.newWindow;
-    $('f_path').value = (a.type === 'file' || a.type === 'sound') ? (a.path || '') : '';
+    $('f_path').value = (a.type === 'file' || a.type === 'sound' || a.type === 'remote') ? (a.path || '') : '';
     $('f_keys').value = a.type === 'keys' ? (a.keys || []).join('+') : '';
     $('f_exe').value = a.type === 'run' ? (a.exe || '') : '';
     $('f_args').value = a.type === 'run' ? (a.args || []).join('\n') : '';
@@ -219,7 +220,7 @@ textarea{height:70px}
       if (t === 'positron') action = {type: t, folder: $('f_folder').value.trim(), claude: $('f_claude').checked};
       if (t === 'bookmarks') action = {type: t, folder: $('f_bm').value, newWindow: $('f_newWindow').checked};
       if (t === 'url') action = {type: t, urls: $('f_urls').value.split('\n').map(x => x.trim()).filter(Boolean), newWindow: $('f_newWindow').checked};
-      if (t === 'file' || t === 'sound') action = {type: t, path: $('f_path').value.trim()};
+      if (t === 'file' || t === 'sound' || t === 'remote') action = {type: t, path: $('f_path').value.trim()};
       if (t === 'run'){
         action = {type: t, exe: $('f_exe').value.trim(), args: $('f_args').value.split('\n').map(x => x.trim()).filter(Boolean), window: $('f_window').value};
         if ($('f_cwd').value.trim()) action.cwd = $('f_cwd').value.trim();
