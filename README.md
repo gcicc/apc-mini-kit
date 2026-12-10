@@ -11,19 +11,30 @@ Nothing to install: it runs on the PowerShell and browser that Windows already h
 
 ## Set up (once)
 
-1. On this page, click the green **Code** button, then **Download ZIP**.
-2. Right-click the downloaded ZIP, choose **Properties**, tick **Unblock** at the bottom, click OK.
-   (This stops Windows asking about every file.)
-3. Right-click the ZIP again, **Extract All…**, and put the folder somewhere permanent,
-   such as `Documents\apc-mini-kit`.
-4. Open that folder and double-click **`start.cmd`**.
+This kit lives on GitHub, and you keep your copy of it with **GitHub Desktop**, a free app.
+When Greg adds sounds, games or fixes, one button brings them to your PC.
+
+1. Install GitHub Desktop from **desktop.github.com** and sign in with your GitHub account.
+2. In GitHub Desktop: **File → Clone repository**, pick **apc-mini-kit** from the list, and
+   leave the folder it suggests (`Documents\GitHub\apc-mini-kit`). Click **Clone**.
+   (If the list is empty, open the invitation email from GitHub and click **Accept** first.)
+3. Click **Show in Explorer**, then double-click **`start.cmd`** in that folder.
    - If Windows says *"Windows protected your PC"*, click **More info**, then **Run anyway**.
    - A small window starts minimised on the taskbar (that is the listener: leave it running),
      and the pad map opens in your browser.
-5. The pads light up. Press one.
+4. The pads light up. Press one.
 
 Optional: double-click **`start-with-windows.cmd`** so it starts by itself every time the PC
 starts. `stop-starting-with-windows.cmd` undoes that.
+
+## Getting Greg's updates
+
+Open GitHub Desktop and click **Fetch origin**. If it then says **Pull origin**, click that
+too. Then close the listener window and run `start.cmd` again so it picks up the changes.
+
+If you have changed pads in the editor, GitHub Desktop lists `shortcuts.json` under
+**Changes**. That is fine: leave it there. If a Pull ever refuses because of it, ask Greg
+(or paste the message into ChatGPT and ask what it means).
 
 ## Using it
 
