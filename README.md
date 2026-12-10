@@ -44,6 +44,24 @@ Greg's speakers, not yours. When Greg sends you one, it plays here. That works w
 listener is running and the PC is online, on whatever page you are on, even with the APC
 unplugged.
 
+### Sending from your phone
+
+You can set off a sound from your phone too. A message is just the clip's name in plain words,
+such as `giggity`, `pepperidge farm` or `thats what she said`. The first clip whose name
+contains those words plays. Start with `@greg` to play it only at Greg's house, or `@rich` for
+only yours; with no name, it plays at both.
+
+On an iPhone, make a Shortcut once:
+
+1. Open **Shortcuts**, tap **+**, and add the action **Ask for Input** (type: Text, prompt: *Which sound?*).
+2. Add **Get Contents of URL**. URL: `https://ntfy.sh`. Tap the arrow: Method **POST**,
+   Request Body **JSON**, and add two text fields:
+   - `topic` = the channel name from `remote.json` (the `"topic"` value, starting `apc-`)
+   - `message` = `@greg ` followed by the **Provided Input** variable
+3. Name the Shortcut **Pester Greg** and add it to the Home Screen.
+
+Tap it, or say *"Hey Siri, Pester Greg"*, then type or say the sound.
+
 The two listeners pass messages through ntfy.sh, a free public relay that needs no account.
 The private channel name is in `remote.json`. Delete that file to switch sending off at your
 end; put it back to switch it on again. The relay allows about 250 sends a day from each house.

@@ -213,9 +213,12 @@ function Play-Sound($path) {
 
 # ---------------------------------------------------------------- remote (the other house)
 # remote.json next to this script turns on "remote" pads:
-#   {"server": "https://ntfy.sh", "topic": "apc-<random>", "soundDir": "sounds"}
-# A remote pad posts "<sender id> <clip file name>" to the topic. Every listener subscribed to
+#   {"server": "https://ntfy.sh", "topic": "apc-<random>", "soundDir": "sounds", "me": "greg"}
+# A remote pad posts "#<sender id> <clip file name>" to the topic. Every listener subscribed to
 # the topic plays its own copy of that clip from its soundDir, and ignores its own messages.
+# A message typed elsewhere (a phone link, the ntfy web page) is words naming a clip, such as
+# "giggity" or "thats what she said", optionally addressed: "@rich giggity" plays only at the
+# listener whose "me" is rich; with no @name it plays at every listener.
 # ntfy.sh is a free public relay with no account (limits: 250 messages a day per sender,
 # bursts of 60); the random topic name is the only key, so keep it private.
 $script:remote = $null
@@ -229,7 +232,7 @@ function Load-Remote {
   if (-not $r.topic) { return }
   $server = if ($r.server) { "$($r.server)".TrimEnd("/") } else { "https://ntfy.sh" }
   $dir = if ($r.soundDir) { "$($r.soundDir)" } else { "sounds" }
-  $script:remote = [pscustomobject]@{ url = "$server/$($r.topic)"; soundDir = (Resolve-Local $dir) }
+  $script:remote = [pscustomobject]@{ url = "$server/$($r.topic)"; soundDir = (Resolve-Local $dir); me = "$($r.me)".Trim().ToLower() }
   Add-Type -AssemblyName System.Net.Http
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   # .NET Framework allows 2 connections per host by default and the subscription holds one.
@@ -250,11 +253,31 @@ function Reset-Remote($why) {
 function Receive-Remote($line) {
   try { $e = $line | ConvertFrom-Json } catch { Write-Host "  !! remote: unreadable line ignored"; return }
   if ($e.event -ne "message") { return }
-  $from, $name = "$($e.message)".Split(" ", 2)
-  if ($from -eq $script:remoteMe) { return }
-  if ($name -notmatch '^[A-Za-z0-9_.-]+\.wav$') { Write-Host "  !! remote: ignored '$($e.message)'"; return }
-  Write-Host "$(Get-Date -Format 'HH:mm:ss')  <- from the other house: $name"
-  try { Play-Sound (Join-Path $script:remote.soundDir $name) } catch { Write-Host "  !! $($_.Exception.Message)" }
+  $text = "$($e.message)".Trim()
+  $who = "a message"
+  if ($text -match '^#([0-9a-f]{8})\s+(.*)$') {
+    if ($Matches[1] -eq $script:remoteMe) { return }   # our own pad press
+    $text = $Matches[2]; $who = "the other house"
+  }
+  if ($text -match '^@(\S+)\s+(.*)$') {
+    $to = $Matches[1]; $text = $Matches[2]
+    if (-not $script:remote.me -or $to -ne $script:remote.me) { return }   # addressed to the other house
+  }
+  $clip = Find-Clip $text
+  if (-not $clip) { Write-Host "  !! remote: no clip matches '$text'"; return }
+  Write-Host "$(Get-Date -Format 'HH:mm:ss')  <- from ${who}: $($clip.Name)"
+  try { Play-Sound $clip.FullName } catch { Write-Host "  !! $($_.Exception.Message)" }
+}
+function Find-Clip($text) {
+  # "Giggity", "giggity.wav" and "That's what she said" all find a clip: exact file name first,
+  # then the first file (alphabetically) whose name contains the words.
+  $n = ("$text".ToLower() -replace "['’]", '' -replace '[^a-z0-9]+', '-').Trim('-')
+  if ($n.EndsWith('-wav')) { $n = $n.Substring(0, $n.Length - 4) }
+  if (-not $n) { return $null }
+  $all = @(Get-ChildItem -LiteralPath $script:remote.soundDir -Filter *.wav -File -ErrorAction SilentlyContinue | Sort-Object Name)
+  $hit = $all | Where-Object { $_.BaseName -eq $n } | Select-Object -First 1
+  if (-not $hit) { $hit = $all | Where-Object { $_.BaseName -like "*$n*" } | Select-Object -First 1 }
+  return $hit
 }
 function Poll-Remote {
   # Called on every pass of the main loop; never blocks.
@@ -518,7 +541,7 @@ function Invoke-Action($a) {
       if (-not $script:remote) { throw "No remote.json next to the listener, so there is no other house to send to" }
       $name = [IO.Path]::GetFileName("$($a.path)")
       if ($name -notmatch '^[A-Za-z0-9_.-]+\.wav$') { throw "Remote pads need a .wav file name of letters, digits, _ . - only (got '$name')" }
-      $body = New-Object System.Net.Http.StringContent("$($script:remoteMe) $name")
+      $body = New-Object System.Net.Http.StringContent("#$($script:remoteMe) $name")
       [void]$script:remoteSends.Add($script:remoteHttp.PostAsync($script:remote.url, $body))
       Write-Host "     sent $name to the other house"
     }
